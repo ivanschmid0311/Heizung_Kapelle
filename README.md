@@ -3,13 +3,14 @@
 Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) automatisch nach dem Belegungsplan.
 
 - **Belegung:** Temperatur je nach Termin (Stichwort im Titel oder in der Notiz)
-- **Keine Belegung:** Absenkung auf 15 °C
+- **Keine Belegung:** Absenkung auf 15 °C; bei Terminen über 1 Std. schon 15 Min. vor Ende (ausser Geigenunterricht)
 - **Vorheizen:** am Anfang 90 Minuten vor jedem Termin; danach lernt das Skript, wie schnell der Saal aufheizt (`state.json`), und passt den Vorlauf an (mind. 45 Min., max. 4 Std., plus 20 Min. Puffer).
 
 | Termin (Stichwort) | Temperatur |
 |---|---|
-| Geigenunterricht | 21,5 °C |
+| Geigenunterricht | 21,5 °C, warm bis Terminende |
 | Ballett | 18 °C |
+| Temperatur im Termin, z.B. «18 Grad» | dieser Wert |
 | alle anderen Saal-Termine | 21 °C |
 | ohne Termin | 15 °C |
 

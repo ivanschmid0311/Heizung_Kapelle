@@ -26,8 +26,10 @@ const DEFAULTS = {
   vorheizenMaxMin: 240,               // nie länger als das
   pufferMin: 20,                      // Sicherheitspuffer (GitHub-Verspätung)
   nachlaufMin: 0,                     // nach Terminende noch warm halten
+  frueherAbsenkenMin: 15,             // so viele Minuten vor Terminende schon absenken (Restwärme reicht)
   regeln: [                           // Stichwort im Titel oder in der Notiz → Temperatur
-    { stichwort: 'Geigenunterricht', temp: 21.5 },
+    { stichwort: 'Geigenunterricht', temp: 21.5, frueherAbsenkenMin: 0 },
+    { stichwort: 'Falvai', temp: 21.5, frueherAbsenkenMin: 0 },
     { stichwort: 'Ballett', temp: 18.0 },
   ],
 };
@@ -110,9 +112,9 @@ function tempFor(ev) {
   const text = `${ev.title || ''} ${ev.note || ''}`.toLowerCase();
   // Temperatur direkt im Termin, z.B. "18 Grad", "18°", "21,5 °C"
   const m = text.match(/(\d{2}(?:[.,]5)?)\s*(?:°|grad)/);
-  if (m) { const t = parseFloat(m[1].replace(',', '.')); if (t >= 10 && t <= 25) return { temp: t, label: 'im Termin angegeben' }; }
-  for (const r of CFG.regeln || []) if (text.includes(String(r.stichwort).toLowerCase())) return { temp: r.temp, label: r.stichwort };
-  return { temp: CFG.standard, label: 'Standard' };
+  if (m) { const t = parseFloat(m[1].replace(',', '.')); if (t >= 10 && t <= 25) return { temp: t, label: 'im Termin angegeben', frueher: CFG.frueherAbsenkenMin }; }
+  for (const r of CFG.regeln || []) if (text.includes(String(r.stichwort).toLowerCase())) return { temp: r.temp, label: r.stichwort, frueher: r.frueherAbsenkenMin ?? CFG.frueherAbsenkenMin };
+  return { temp: CFG.standard, label: 'Standard', frueher: CFG.frueherAbsenkenMin };
 }
 
 // Alle Saal-Belegungen von gestern bis in 8 Tagen als konkrete Zeitfenster
@@ -196,7 +198,8 @@ function decide(slots, now, state, current) {
   for (const s of slots) {
     const lead = leadMinutes(state, current, s.temp);
     const from = new Date(s.start.getTime() - lead * 60000);
-    const to = new Date(s.end.getTime() + CFG.nachlaufMin * 60000);
+    const early = (s.end - s.start) > 60 * 60000 ? (s.frueher || 0) : 0; // nur bei Terminen über 1 Std.
+    const to = new Date(s.end.getTime() + (CFG.nachlaufMin - early) * 60000);
     if (now >= from && now < to && s.temp > target - 0.01) {
       target = s.temp;
       reason = now < s.start ? `Vorheizen (${lead} Min.) für ${fmtT(s.start)} [${s.label}]` : `Belegung bis ${fmtT(s.end)} [${s.label}]`;
@@ -273,7 +276,7 @@ async function main() {
   if (MODE === 'test') {
     console.log('\n── Saal-Termine ab heute ──');
     const today = new Date(now); today.setHours(0, 0, 0, 0);
-    for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}]`);
+    for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}]${s.frueher ? ` · Absenkung ${s.frueher} Min. vor Ende` : ''}`);
     console.log(`\n── Entscheidung jetzt ──\n  Würde setzen: ${target} °C (${reason})`);
     console.log('\nTESTMODUS: Es wurde nichts verändert.');
     return;
