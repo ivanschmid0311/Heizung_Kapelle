@@ -3,9 +3,10 @@
   "samples": 0,
   "phase": null,
   "lastSet": {
-    "target": 18,
-    "reason": "Vorheizen (90 Min.) f\u00fcr 12:00 [im Termin angegeben]",
-    "at": "2026-12-02T09:49:39.670Z",
-    "raum": 15.8
-  }
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-02T12:03:20.926Z",
+    "raum": 17.9
+  },
+  "lastRunAt": 1796213000926
 }
