@@ -187,10 +187,10 @@ function leadMinutes(state, current, target) {
   const need = Math.max(0, target - (current ?? CFG.absenkung));
   if (!state.rate || state.samples < 3 || current == null) {
     // Noch nicht genug gelernt: Startwert gilt für 6 Grad Unterschied (15→21), bei weniger Unterschied entsprechend kürzer
-    const m = CFG.vorheizenStartMin * Math.min(1, need / 6);
+    const m = CFG.vorheizenStartMin * Math.min(1, need / 6) + (state.extraPuffer || 0);
     return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
   }
-  const m = (need / state.rate) * 60 + CFG.pufferMin;
+  const m = (need / state.rate) * 60 + CFG.pufferMin + (state.extraPuffer || 0);
   return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
 }
 
@@ -287,6 +287,19 @@ async function main() {
   const state = loadState();
   const { target, reason, chosen } = decide(slots, now, state, current);
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
+  // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
+  if (MODE === 'run' && current != null) {
+    const started = slots.find(x => now >= x.start && now - x.start < 20 * 60000 && x.temp > CFG.absenkung);
+    if (started && state.kontrolliert !== started.start.toISOString()) {
+      state.kontrolliert = started.start.toISOString();
+      const diff = +(current - started.temp).toFixed(1);
+      const old = state.extraPuffer || 0;
+      if (diff < -0.5) state.extraPuffer = Math.min(60, old + 10);       // zu kalt → nächstes Mal früher
+      else if (diff > -0.2) state.extraPuffer = Math.max(-15, old - 5);  // warm genug → nächstes Mal etwas später
+      state.kontrollen = [...(state.kontrollen || []), { termin: fmtT(started.start), datum: isoDate(started.start), soll: started.temp, ist: current }].slice(-20);
+      console.log(`🎯 Kontrolle Terminbeginn ${fmtT(started.start)}: ${current} °C bei Soll ${started.temp} °C → Zusatzpuffer ${old} → ${state.extraPuffer ?? old} Min.`);
+    }
+  }
   const want = Math.round(target * 10);
 
   console.log('\n── Thermostate ──');
