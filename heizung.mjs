@@ -170,7 +170,7 @@ async function findThermostats(token) {
     (names.length === 0 || names.some(n => String(d.name || '').toLowerCase() === n)));
   return { devices, thermos };
 }
-const median = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); if (!b.length) return null; const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const median = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); if (!b.length) return null; const m = Math.floor(b.length / 2); return Math.round((b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) * 10) / 10; };
 
 // ── Lernen der Aufheizgeschwindigkeit ───────────────────────────
 function loadState() {
