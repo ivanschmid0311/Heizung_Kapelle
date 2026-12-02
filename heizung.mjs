@@ -18,7 +18,7 @@ const STATE_FILE = new URL('./state.json', import.meta.url);
 // ── Einstellungen ────────────────────────────────────────────────
 const DEFAULTS = {
   raum: 'Saal',                       // Raum im Belegungsplan
-  geraetName: 'Kapelle',              // Name des Thermostats in der Ally-App
+  geraete: [],                        // leer = alle Heizkörper-Thermostate; sonst Liste der Namen
   standard: 21.0,                     // °C bei Belegung
   absenkung: 15.0,                    // °C ohne Belegung
   vorheizenStartMin: 90,              // Vorheizen, bis genug gelernt ist
@@ -162,22 +162,15 @@ async function ally(token, path, opts = {}) {
 }
 const statusMap = list => Object.fromEntries((list || []).map(s => [s.code, s.value]));
 
-async function findDevice(token) {
+async function findThermostats(token) {
   const res = await ally(token, '/devices');
   const devices = res.result || [];
-  const want = CFG.geraetName.toLowerCase();
-  let dev = devices.find(d => String(d.name || '').toLowerCase().includes(want));
-  if (!dev) { // evtl. als Untergerät am Gateway
-    for (const g of devices) {
-      try {
-        const sub = await ally(token, `/devices/${g.id}/sub-devices`);
-        dev = (sub.result || []).find(d => String(d.name || '').toLowerCase().includes(want));
-        if (dev) break;
-      } catch { /* ignorieren */ }
-    }
-  }
-  return { devices, dev };
+  const names = (CFG.geraete || []).map(n => String(n).toLowerCase());
+  const thermos = devices.filter(d => /thermostat/i.test(d.device_type || '') &&
+    (names.length === 0 || names.some(n => String(d.name || '').toLowerCase() === n)));
+  return { devices, thermos };
 }
+const median = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); if (!b.length) return null; const m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 
 // ── Lernen der Aufheizgeschwindigkeit ───────────────────────────
 function loadState() {
@@ -219,46 +212,34 @@ async function main() {
   const fbToken = await firebaseLogin();
   const events = await loadEvents(fbToken);
   const slots = saalSlots(events, now);
-  console.log(`\n✅ Belegungsplan gelesen: ${events.length} Einträge, ${slots.length} Saal-Termine (gestern bis +8 Tage)`);
+  console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge, ${slots.length} Saal-Termine (gestern bis +8 Tage)`);
 
   // 2) Danfoss
   const dToken = await danfossToken();
-  const { devices, dev } = await findDevice(dToken);
-  console.log(`✅ Danfoss verbunden: ${devices.length} Gerät(e) gefunden`);
+  const { devices, thermos } = await findThermostats(dToken);
+  console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e) für die Kapelle`);
+  if (!thermos.length) throw new Error('Keine Thermostate gefunden.');
 
-  if (MODE === 'test') {
-    console.log('\n── Danfoss-Geräte ──');
-    for (const d of devices) console.log(`• ${d.name} | Typ: ${d.device_type || d.category || '?'} | online: ${d.online}`);
-    const sample = devices.find(d => /thermostat/i.test(d.device_type || '')) || devices[0];
-    if (sample) {
-      const flat = Object.fromEntries(Object.entries(sample).filter(([k, v]) => typeof v !== 'object' || v === null));
-      console.log('\n── Felder eines Thermostats (ohne Status) ──\n' + JSON.stringify(flat, null, 1));
-      console.log('Status-Codes: ' + (sample.status || []).map(s => `${s.code}=${JSON.stringify(s.value)}`).join(', '));
-    }
-  }
-  if (!dev) throw new Error(`Kein Thermostat mit Namen "${CFG.geraetName}" gefunden.`);
-
-  const st = statusMap((await ally(dToken, `/devices/${dev.id}/status`)).result);
-  const current = tenth(st.temp_current ?? st.va_temperature ?? st.temp_indoor ?? null);
-  const setNow = tenth(st.temp_set ?? st.manual_mode_fast ?? null);
-
+  const sts = thermos.map(d => ({ d, st: statusMap(d.status) }));
+  const current = median(sts.map(x => tenth(x.st.temp_current)));
   const state = loadState();
   const { target, reason } = decide(slots, now, state, current);
+  const want = Math.round(target * 10);
+
+  console.log('\n── Thermostate ──');
+  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Modus ${st.mode} | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
+  console.log(`  → Raumtemperatur (Median): ${current ?? '?'} °C`);
 
   if (MODE === 'test') {
-    console.log(`\n── Status "${dev.name}" (alle Codes) ──`);
-    for (const [k, v] of Object.entries(st)) console.log(`  ${k} = ${JSON.stringify(v)}`);
     console.log('\n── Saal-Termine ab heute ──');
     const today = new Date(now); today.setHours(0, 0, 0, 0);
     for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}]`);
-    console.log(`\n── Entscheidung jetzt ──\n  Raum aktuell: ${current ?? '?'} °C | Soll aktuell: ${setNow ?? '?'} °C`);
-    console.log(`  Würde setzen: ${target} °C (${reason})`);
+    console.log(`\n── Entscheidung jetzt ──\n  Würde setzen: ${target} °C (${reason})`);
     console.log('\nTESTMODUS: Es wurde nichts verändert.');
     return;
   }
 
-  // ── RUN: setzen + lernen ──
-  // Lernen: Aufheizphase beobachten
+  // ── RUN: lernen ──
   if (current != null) {
     if (target > CFG.absenkung && (!state.phase || state.phase.target !== target)) {
       state.phase = { target, startTemp: current, startTime: now.getTime(), done: false };
@@ -276,16 +257,24 @@ async function main() {
     if (target <= CFG.absenkung) state.phase = null;
   }
 
-  if (setNow == null || Math.abs(setNow - target) >= 0.25) {
-    await ally(dToken, `/devices/${dev.id}/commands`, {
-      method: 'POST', body: JSON.stringify({ commands: [{ code: 'temp_set', value: Math.round(target * 10) }] }),
-    });
-    console.log(`🔥 Gesetzt: ${target} °C (vorher ${setNow ?? '?'} °C) – ${reason}`);
-    state.lastSet = { target, at: now.toISOString() };
-  } else {
-    console.log(`= Unverändert ${target} °C – ${reason} (Raum ${current ?? '?'} °C)`);
+  // ── RUN: setzen (nur wo nötig, schont die Batterien) ──
+  let changed = 0, errors = 0;
+  for (const { d, st } of sts) {
+    const isManual = st.mode === 'manual';
+    const cur = isManual ? st.manual_mode_fast : st.temp_set;
+    if (isManual && cur === want) continue;
+    const commands = isManual
+      ? [{ code: 'manual_mode_fast', value: want }]
+      : [{ code: 'mode', value: 'manual' }, { code: 'manual_mode_fast', value: want }];
+    try {
+      await ally(dToken, `/devices/${d.id}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });
+      changed++;
+    } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
+  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
+  state.lastRun = { target, reason, at: now.toISOString(), raum: current };
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
+  if (errors) process.exit(1);
 }
 
 main().catch(e => { console.error('❌ ' + e.message); process.exit(1); });
