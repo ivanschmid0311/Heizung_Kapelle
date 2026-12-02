@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = nur lesen, run = Temperatur setzen"
+        description: "test = nur lesen, run = Temperatur setzen, liste = Wochenliste jetzt mailen"
         default: test
         type: choice
-        options: [test, run]
+        options: [test, run, liste]
   # Automatischer Betrieb: alle 15 Minuten (nicht auf :00, dort ist GitHub überlastet)
   schedule:
     - cron: "8,23,38,53 * * * *"
@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: E-Mail-Modul installieren
+        run: npm install --no-save --no-audit --no-fund nodemailer@6
       - name: Heizung steuern
         env:
           MODE: ${{ github.event.inputs.mode || 'run' }}
@@ -38,6 +40,8 @@ jobs:
           FIREBASE_PASSWORD: ${{ secrets.FIREBASE_PASSWORD }}
           HEIZUNG_REGELN: ${{ vars.HEIZUNG_REGELN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: node heizung.mjs
       - name: Gelerntes speichern
         if: ${{ (github.event.inputs.mode || 'run') == 'run' }}

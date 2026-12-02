@@ -10,6 +10,7 @@
 // Optionale Variable HEIZUNG_REGELN (JSON), siehe README.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { buildWeekList, sendMail, mondayOf } from './liste.mjs';
 
 process.env.TZ = 'Europe/Zurich';
 const MODE = (process.env.MODE || 'test').toLowerCase();
@@ -248,6 +249,22 @@ async function main() {
   const fbToken = await firebaseLogin();
   const events = await loadEvents(fbToken);
   const slots = saalSlots(events, now);
+
+  // Wochenliste: montags ab 8:45 einmal per E-Mail (oder sofort mit MODE=liste)
+  if (MODE === 'liste' || MODE === 'run') {
+    const st0 = loadState();
+    const wk = isoDate(mondayOf(now));
+    const due = now.getDay() === 1 && (now.getHours() * 60 + now.getMinutes()) >= 8 * 60 + 45 && st0.lastListe !== wk;
+    if (MODE === 'liste' || due) {
+      try {
+        const mail = buildWeekList(events, occursOn, now);
+        await sendMail(mail);
+        console.log(`📧 Wochenliste verschickt (${mail.count} Belegungen).`);
+        if (MODE === 'run') { st0.lastListe = wk; writeFileSync(STATE_FILE, JSON.stringify(st0, null, 2) + '\n'); }
+      } catch (e) { console.log('⚠️ Wochenliste: ' + e.message); }
+    }
+    if (MODE === 'liste') return;
+  }
   console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge, ${slots.length} Saal-Termine (gestern bis +8 Tage)`);
 
   // 2) Danfoss
