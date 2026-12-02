@@ -108,6 +108,9 @@ function occursOn(ev, date) {
 
 function tempFor(ev) {
   const text = `${ev.title || ''} ${ev.note || ''}`.toLowerCase();
+  // Temperatur direkt im Termin, z.B. "18 Grad", "18°", "21,5 °C"
+  const m = text.match(/(\d{2}(?:[.,]5)?)\s*(?:°|grad)/);
+  if (m) { const t = parseFloat(m[1].replace(',', '.')); if (t >= 10 && t <= 25) return { temp: t, label: 'im Termin angegeben' }; }
   for (const r of CFG.regeln || []) if (text.includes(String(r.stichwort).toLowerCase())) return { temp: r.temp, label: r.stichwort };
   return { temp: CFG.standard, label: 'Standard' };
 }
