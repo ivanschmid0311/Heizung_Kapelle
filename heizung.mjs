@@ -229,6 +229,12 @@ async function main() {
   if (MODE === 'test') {
     console.log('\n── Danfoss-Geräte ──');
     for (const d of devices) console.log(`• ${d.name} | Typ: ${d.device_type || d.category || '?'} | online: ${d.online}`);
+    const sample = devices.find(d => /thermostat/i.test(d.device_type || '')) || devices[0];
+    if (sample) {
+      const flat = Object.fromEntries(Object.entries(sample).filter(([k, v]) => typeof v !== 'object' || v === null));
+      console.log('\n── Felder eines Thermostats (ohne Status) ──\n' + JSON.stringify(flat, null, 1));
+      console.log('Status-Codes: ' + (sample.status || []).map(s => `${s.code}=${JSON.stringify(s.value)}`).join(', '));
+    }
   }
   if (!dev) throw new Error(`Kein Thermostat mit Namen "${CFG.geraetName}" gefunden.`);
 
