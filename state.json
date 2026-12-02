@@ -1,0 +1,12 @@
+{
+  "rate": null,
+  "samples": 0,
+  "phase": null,
+  "lastSet": null,
+  "lastRun": {
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-02T09:28:27.069Z",
+    "raum": 14.9
+  }
+}
