@@ -141,8 +141,17 @@ async function danfossToken() {
     body: 'grant_type=client_credentials',
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error('Danfoss-Login fehlgeschlagen (HTTP ' + r.status + '). Key/Secret prüfen.');
-  return j.access_token;
+  if (r.ok && j.access_token) return j.access_token;
+  // Zweiter Versuch: Zugangsdaten im Formular statt im Header
+  const r2 = await fetch('https://api.danfoss.com/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: need('DANFOSS_KEY'), client_secret: need('DANFOSS_SECRET') }).toString(),
+  });
+  const j2 = await r2.json().catch(() => ({}));
+  if (r2.ok && j2.access_token) return j2.access_token;
+  const why = j.error_description || j.error || j.fault?.faultstring || j2.error_description || j2.error || '';
+  throw new Error(`Danfoss-Login fehlgeschlagen (HTTP ${r.status}/${r2.status}${why ? ': ' + why : ''}). Key/Secret prüfen.`);
 }
 async function ally(token, path, opts = {}) {
   const r = await fetch(ALLY + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers || {}) } });
