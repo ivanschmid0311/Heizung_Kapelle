@@ -207,6 +207,32 @@ function need(k) { const v = (process.env[k] || '').trim(); if (!v) throw new Er
 const tenth = v => (typeof v === 'number' ? v / 10 : null);
 
 // ── Hauptprogramm ───────────────────────────────────────────────
+// ── Batterie-Warnung (öffnet ein GitHub-Issue → E-Mail an den Besitzer) ──
+const BATT_LIMIT = Number(CFG.batterieWarnung ?? 20);
+function batteryOf(d) {
+  const st = statusMap(d.status);
+  for (const [k, v] of Object.entries(st)) if (/batt/i.test(k) && typeof v === 'number') return v;
+  return null;
+}
+async function batteryCheck(devices) {
+  const low = devices.map(d => ({ d, b: batteryOf(d) })).filter(x => x.b != null && x.b <= BATT_LIMIT);
+  for (const { d } of devices) if (MODE === 'test') {
+    const b = batteryOf(d); console.log(`  🔋 ${d.name}: ${b == null ? 'keine Batterieangabe' : b + '%'}`);
+  }
+  if (!low.length || MODE !== 'run') return;
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN;
+  if (!repo || !token) { for (const { d, b } of low) console.log(`⚠️ Batterie tief: ${d.name} ${b}%`); return; }
+  const gh = (path, opts = {}) => fetch('https://api.github.com/repos/' + repo + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opts.headers || {}) } }).then(r => r.json());
+  const open = await gh('/issues?state=open&labels=batterie&per_page=100');
+  for (const { d, b } of low) {
+    const title = `🔋 Batterie tief: ${d.name}`;
+    if (Array.isArray(open) && open.some(i => i.title === title)) continue;
+    await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['batterie'],
+      body: `Die Batterie von **${d.name}** (${d.device_type || 'Gerät'}) steht bei **${b}%** (Warnschwelle ${BATT_LIMIT}%).\n\nBitte Batterie wechseln und dieses Issue danach schliessen.` }) });
+    console.log(`⚠️ Batterie-Warnung erstellt: ${d.name} ${b}%`);
+  }
+}
+
 async function main() {
   const now = new Date();
   console.log(`Heizung Kapelle – Modus: ${MODE.toUpperCase()} – ${now.toLocaleString('de-CH')}`);
@@ -221,6 +247,8 @@ async function main() {
   const dToken = await danfossToken();
   const { devices, thermos } = await findThermostats(dToken);
   console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e) für die Kapelle`);
+  if (MODE === 'test') console.log('\n── Batterien ──');
+  try { await batteryCheck(devices); } catch (e) { console.log('⚠️ Batterieprüfung: ' + e.message); }
   if (!thermos.length) throw new Error('Keine Thermostate gefunden.');
 
   const sts = [];
