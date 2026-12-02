@@ -181,8 +181,12 @@ function loadState() {
   try { return JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { return { rate: null, samples: 0, phase: null, lastSet: null }; }
 }
 function leadMinutes(state, current, target) {
-  if (!state.rate || state.samples < 3 || current == null) return CFG.vorheizenStartMin;
-  const need = Math.max(0, target - current);
+  const need = Math.max(0, target - (current ?? CFG.absenkung));
+  if (!state.rate || state.samples < 3 || current == null) {
+    // Noch nicht genug gelernt: Startwert gilt für 6 Grad Unterschied (15→21), bei weniger Unterschied entsprechend kürzer
+    const m = CFG.vorheizenStartMin * Math.min(1, need / 6);
+    return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
+  }
   const m = (need / state.rate) * 60 + CFG.pufferMin;
   return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
 }
