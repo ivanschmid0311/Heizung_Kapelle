@@ -195,18 +195,20 @@ function leadMinutes(state, current, target) {
 }
 
 function decide(slots, now, state, current) {
-  let target = CFG.absenkung, reason = 'keine Belegung';
+  let target = CFG.absenkung, reason = 'keine Belegung', chosen = null;
   for (const s of slots) {
     const lead = leadMinutes(state, current, s.temp);
-    const from = new Date(s.start.getTime() - lead * 60000);
+    // Hat das Vorheizen für diesen Termin schon begonnen, bleibt es an (sonst schaltet es ab, sobald der Raum wärmer wird)
+    const already = state.heizenFuer === s.start.toISOString();
+    const from = already ? new Date(0) : new Date(s.start.getTime() - lead * 60000);
     const early = (s.end - s.start) > 60 * 60000 ? (s.frueher || 0) : 0; // nur bei Terminen über 1 Std.
     const to = new Date(s.end.getTime() + (CFG.nachlaufMin - early) * 60000);
     if (now >= from && now < to && s.temp > target - 0.01) {
-      target = s.temp;
+      target = s.temp; chosen = s;
       reason = now < s.start ? `Vorheizen (${lead} Min.) für ${fmtT(s.start)} [${s.label}]` : `Belegung bis ${fmtT(s.end)} [${s.label}]`;
     }
   }
-  return { target, reason };
+  return { target, reason, chosen };
 }
 
 const fmtT = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
@@ -283,7 +285,8 @@ async function main() {
   }
   const current = median(sts.map(x => tenth(x.st.temp_current)));
   const state = loadState();
-  const { target, reason } = decide(slots, now, state, current);
+  const { target, reason, chosen } = decide(slots, now, state, current);
+  if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   const want = Math.round(target * 10);
 
   console.log('\n── Thermostate ──');
