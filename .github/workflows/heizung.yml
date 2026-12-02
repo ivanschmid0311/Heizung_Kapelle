@@ -1,0 +1,49 @@
+name: Heizung Kapelle
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = nur lesen, run = Temperatur setzen"
+        default: test
+        type: choice
+        options: [test, run]
+  # Automatischer Betrieb (Schritt 2) – wird aktiviert, sobald der Test erfolgreich war:
+  # schedule:
+  #   - cron: "*/15 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: heizung
+  cancel-in-progress: false
+
+jobs:
+  heizung:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Heizung steuern
+        env:
+          MODE: ${{ github.event.inputs.mode || 'run' }}
+          DANFOSS_KEY: ${{ secrets.DANFOSS_KEY }}
+          DANFOSS_SECRET: ${{ secrets.DANFOSS_SECRET }}
+          FIREBASE_EMAIL: ${{ secrets.FIREBASE_EMAIL }}
+          FIREBASE_PASSWORD: ${{ secrets.FIREBASE_PASSWORD }}
+          HEIZUNG_REGELN: ${{ vars.HEIZUNG_REGELN }}
+        run: node heizung.mjs
+      - name: Gelerntes speichern
+        if: ${{ (github.event.inputs.mode || 'run') == 'run' }}
+        run: |
+          if [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "heizung-bot"
+            git config user.email "heizung-bot@users.noreply.github.com"
+            git add state.json
+            git commit -m "Heizung: Lernstand aktualisiert"
+            git push
+          fi

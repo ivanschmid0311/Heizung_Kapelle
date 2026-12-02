@@ -1,1 +1,46 @@
-# Heizung_Kapelle
+# Heizung Kapelle
+
+Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) automatisch nach dem Belegungsplan.
+
+- **Belegung:** Temperatur je nach Termin (Stichwort im Titel oder in der Notiz)
+- **Keine Belegung:** Absenkung auf 15 °C
+- **Vorheizen:** am Anfang 90 Minuten vor jedem Termin; danach lernt das Skript, wie schnell der Saal aufheizt (`state.json`), und passt den Vorlauf an (mind. 45 Min., max. 4 Std., plus 20 Min. Puffer).
+
+| Termin (Stichwort) | Temperatur |
+|---|---|
+| Geigenunterricht | 21,5 °C |
+| Ballett | 18 °C |
+| alle anderen Saal-Termine | 21 °C |
+| ohne Termin | 15 °C |
+
+## Einrichtung
+
+**Settings → Secrets and variables → Actions → Secrets** (geschützt, für niemanden sichtbar):
+
+| Name | Inhalt |
+|---|---|
+| `DANFOSS_KEY` | Consumer Key der App «Heizung Kapelle» auf developer.danfoss.com |
+| `DANFOSS_SECRET` | Consumer Secret derselben App |
+| `FIREBASE_EMAIL` | Login des Heizungs-Benutzers im Belegungsplan |
+| `FIREBASE_PASSWORD` | Passwort dieses Benutzers |
+
+**Optional – Variables** → `HEIZUNG_REGELN` (JSON), überschreibt die Standardwerte, z.B.:
+
+```json
+{
+  "standard": 21,
+  "absenkung": 15,
+  "vorheizenStartMin": 90,
+  "regeln": [
+    { "stichwort": "Geigenunterricht", "temp": 21.5 },
+    { "stichwort": "Ballett", "temp": 18 }
+  ]
+}
+```
+
+## Betrieb
+
+- **Test:** Actions → «Heizung Kapelle» → *Run workflow* → Modus `test`. Liest nur, ändert nichts.
+- **Automatisch:** In `.github/workflows/heizung.yml` den `schedule`-Block aktivieren (alle 15 Minuten).
+
+In der Ally-App darf für die Kapelle kein eigener Zeitplan aktiv sein, sonst überschreiben sich App und Skript gegenseitig.

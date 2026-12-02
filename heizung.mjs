@@ -1,0 +1,276 @@
+// Heizung Kapelle – steuert das Danfoss-Ally-Thermostat im Saal ("Kapelle")
+// anhand der Termine im Belegungsplan Brunnmattstrasse 50.
+//
+// Modi (Umgebungsvariable MODE):
+//   test  – liest nur: Danfoss-Geräte + Status, Saal-Termine, was es tun WÜRDE. Ändert nichts.
+//   run   – setzt die Solltemperatur und lernt die Aufheizgeschwindigkeit (state.json).
+//
+// Benötigte Secrets (GitHub → Settings → Secrets and variables → Actions):
+//   DANFOSS_KEY, DANFOSS_SECRET, FIREBASE_EMAIL, FIREBASE_PASSWORD
+// Optionale Variable HEIZUNG_REGELN (JSON), siehe README.
+
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+
+process.env.TZ = 'Europe/Zurich';
+const MODE = (process.env.MODE || 'test').toLowerCase();
+const STATE_FILE = new URL('./state.json', import.meta.url);
+
+// ── Einstellungen ────────────────────────────────────────────────
+const DEFAULTS = {
+  raum: 'Saal',                       // Raum im Belegungsplan
+  geraetName: 'Kapelle',              // Name des Thermostats in der Ally-App
+  standard: 21.0,                     // °C bei Belegung
+  absenkung: 15.0,                    // °C ohne Belegung
+  vorheizenStartMin: 90,              // Vorheizen, bis genug gelernt ist
+  vorheizenMinMin: 45,                // nie kürzer als das
+  vorheizenMaxMin: 240,               // nie länger als das
+  pufferMin: 20,                      // Sicherheitspuffer (GitHub-Verspätung)
+  nachlaufMin: 0,                     // nach Terminende noch warm halten
+  regeln: [                           // Stichwort im Titel oder in der Notiz → Temperatur
+    { stichwort: 'Geigenunterricht', temp: 21.5 },
+    { stichwort: 'Ballett', temp: 18.0 },
+  ],
+};
+let CFG = { ...DEFAULTS };
+if (process.env.HEIZUNG_REGELN) {
+  try { CFG = { ...CFG, ...JSON.parse(process.env.HEIZUNG_REGELN) }; }
+  catch (e) { console.log('⚠️ HEIZUNG_REGELN ist kein gültiges JSON – Standardwerte werden verwendet.'); }
+}
+
+// ── Firebase (Belegungsplan) ─────────────────────────────────────
+const FB_API_KEY = 'AIzaSyAMn_FOZbcCyX4jptdwsuTkivDW_bw4T5o'; // öffentlicher Web-Key aus der Belegungs-App
+const FB_PROJECT = 'brunnmatt-belegung';
+const FS_COLLECTION = 'belegung_events';
+
+async function firebaseLogin() {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_API_KEY}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: need('FIREBASE_EMAIL'), password: need('FIREBASE_PASSWORD'), returnSecureToken: true }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error('Firebase-Login fehlgeschlagen: ' + (j.error?.message || r.status));
+  return j.idToken;
+}
+
+function fsValue(v) {
+  if (v == null) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsValue);
+  if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, fsValue(x)]));
+  return null;
+}
+
+async function loadEvents(token) {
+  const out = [];
+  let pageToken = '';
+  do {
+    const url = `https://firestore.googleapis.com/v1/projects/${FB_PROJECT}/databases/(default)/documents/${FS_COLLECTION}?pageSize=300${pageToken ? '&pageToken=' + pageToken : ''}`;
+    const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+    const j = await r.json();
+    if (!r.ok) throw new Error('Firestore-Lesefehler: ' + (j.error?.message || r.status));
+    for (const d of j.documents || []) {
+      const ev = Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, fsValue(v)]));
+      ev.id = d.name.split('/').pop();
+      out.push(ev);
+    }
+    pageToken = j.nextPageToken || '';
+  } while (pageToken);
+  return out;
+}
+
+// ── Wiederholungen (gleiche Logik wie im Belegungsplan) ─────────
+const p2 = n => String(n).padStart(2, '0');
+const isoDate = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const parseDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+function nthWeekdayOfMonth(year, month, weekday, n) {
+  const d = new Date(year, month, 1); let c = 0;
+  while (d.getMonth() === month) { if (d.getDay() === weekday && ++c === n) return new Date(d); d.setDate(d.getDate() + 1); }
+  return null;
+}
+function occursOn(ev, date) {
+  const ds = isoDate(date);
+  const rec = ev.recurrence || 'none';
+  if (Array.isArray(ev.exceptions) && ev.exceptions.includes(ds)) return false;
+  if (rec !== 'none' && ds < ev.date) return false;
+  if (rec === 'none') return ev.date === ds;
+  if (rec === 'weekly') return date.getDay() === parseDate(ev.date).getDay();
+  if (rec.startsWith('monthly-')) {
+    const n = +rec.split('-')[1];
+    const nth = nthWeekdayOfMonth(date.getFullYear(), date.getMonth(), parseDate(ev.date).getDay(), n);
+    return !!nth && isoDate(nth) === ds;
+  }
+  return false;
+}
+
+function tempFor(ev) {
+  const text = `${ev.title || ''} ${ev.note || ''}`.toLowerCase();
+  for (const r of CFG.regeln || []) if (text.includes(String(r.stichwort).toLowerCase())) return { temp: r.temp, label: r.stichwort };
+  return { temp: CFG.standard, label: 'Standard' };
+}
+
+// Alle Saal-Belegungen von gestern bis in 8 Tagen als konkrete Zeitfenster
+function saalSlots(events, now) {
+  const slots = [];
+  for (let i = -1; i <= 8; i++) {
+    const day = new Date(now); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + i);
+    for (const ev of events) {
+      const rooms = String(ev.room || '').split(',').map(s => s.trim());
+      if (!rooms.includes(CFG.raum) || !ev.start || !ev.end || !ev.date) continue;
+      if (!occursOn(ev, day)) continue;
+      const [sh, sm] = ev.start.split(':').map(Number), [eh, em] = ev.end.split(':').map(Number);
+      const start = new Date(day); start.setHours(sh, sm, 0, 0);
+      const end = new Date(day); end.setHours(eh, em, 0, 0);
+      if (end <= start) end.setDate(end.getDate() + 1);
+      slots.push({ start, end, ...tempFor(ev) });
+    }
+  }
+  return slots.sort((a, b) => a.start - b.start);
+}
+
+// ── Danfoss Ally ─────────────────────────────────────────────────
+const ALLY = 'https://api.danfoss.com/ally';
+async function danfossToken() {
+  const basic = Buffer.from(`${need('DANFOSS_KEY')}:${need('DANFOSS_SECRET')}`).toString('base64');
+  const r = await fetch('https://api.danfoss.com/oauth2/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: 'grant_type=client_credentials',
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('Danfoss-Login fehlgeschlagen (HTTP ' + r.status + '). Key/Secret prüfen.');
+  return j.access_token;
+}
+async function ally(token, path, opts = {}) {
+  const r = await fetch(ALLY + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const txt = await r.text();
+  let j; try { j = JSON.parse(txt); } catch { j = { raw: txt }; }
+  if (!r.ok) throw new Error(`Danfoss ${opts.method || 'GET'} ${path}: HTTP ${r.status} ${txt.slice(0, 200)}`);
+  return j;
+}
+const statusMap = list => Object.fromEntries((list || []).map(s => [s.code, s.value]));
+
+async function findDevice(token) {
+  const res = await ally(token, '/devices');
+  const devices = res.result || [];
+  const want = CFG.geraetName.toLowerCase();
+  let dev = devices.find(d => String(d.name || '').toLowerCase().includes(want));
+  if (!dev) { // evtl. als Untergerät am Gateway
+    for (const g of devices) {
+      try {
+        const sub = await ally(token, `/devices/${g.id}/sub-devices`);
+        dev = (sub.result || []).find(d => String(d.name || '').toLowerCase().includes(want));
+        if (dev) break;
+      } catch { /* ignorieren */ }
+    }
+  }
+  return { devices, dev };
+}
+
+// ── Lernen der Aufheizgeschwindigkeit ───────────────────────────
+function loadState() {
+  if (!existsSync(STATE_FILE)) return { rate: null, samples: 0, phase: null, lastSet: null };
+  try { return JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { return { rate: null, samples: 0, phase: null, lastSet: null }; }
+}
+function leadMinutes(state, current, target) {
+  if (!state.rate || state.samples < 3 || current == null) return CFG.vorheizenStartMin;
+  const need = Math.max(0, target - current);
+  const m = (need / state.rate) * 60 + CFG.pufferMin;
+  return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
+}
+
+function decide(slots, now, state, current) {
+  let target = CFG.absenkung, reason = 'keine Belegung';
+  for (const s of slots) {
+    const lead = leadMinutes(state, current, s.temp);
+    const from = new Date(s.start.getTime() - lead * 60000);
+    const to = new Date(s.end.getTime() + CFG.nachlaufMin * 60000);
+    if (now >= from && now < to && s.temp > target - 0.01) {
+      target = s.temp;
+      reason = now < s.start ? `Vorheizen (${lead} Min.) für ${fmtT(s.start)} [${s.label}]` : `Belegung bis ${fmtT(s.end)} [${s.label}]`;
+    }
+  }
+  return { target, reason };
+}
+
+const fmtT = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+const fmtD = d => d.toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'numeric' });
+function need(k) { const v = process.env[k]; if (!v) throw new Error(`Secret ${k} fehlt.`); return v; }
+const tenth = v => (typeof v === 'number' ? v / 10 : null);
+
+// ── Hauptprogramm ───────────────────────────────────────────────
+async function main() {
+  const now = new Date();
+  console.log(`Heizung Kapelle – Modus: ${MODE.toUpperCase()} – ${now.toLocaleString('de-CH')}`);
+
+  // 1) Belegung
+  const fbToken = await firebaseLogin();
+  const events = await loadEvents(fbToken);
+  const slots = saalSlots(events, now);
+  console.log(`\n✅ Belegungsplan gelesen: ${events.length} Einträge, ${slots.length} Saal-Termine (gestern bis +8 Tage)`);
+
+  // 2) Danfoss
+  const dToken = await danfossToken();
+  const { devices, dev } = await findDevice(dToken);
+  console.log(`✅ Danfoss verbunden: ${devices.length} Gerät(e) gefunden`);
+
+  if (MODE === 'test') {
+    console.log('\n── Danfoss-Geräte ──');
+    for (const d of devices) console.log(`• ${d.name} | Typ: ${d.device_type || d.category || '?'} | online: ${d.online}`);
+  }
+  if (!dev) throw new Error(`Kein Thermostat mit Namen "${CFG.geraetName}" gefunden.`);
+
+  const st = statusMap((await ally(dToken, `/devices/${dev.id}/status`)).result);
+  const current = tenth(st.temp_current ?? st.va_temperature ?? st.temp_indoor ?? null);
+  const setNow = tenth(st.temp_set ?? st.manual_mode_fast ?? null);
+
+  const state = loadState();
+  const { target, reason } = decide(slots, now, state, current);
+
+  if (MODE === 'test') {
+    console.log(`\n── Status "${dev.name}" (alle Codes) ──`);
+    for (const [k, v] of Object.entries(st)) console.log(`  ${k} = ${JSON.stringify(v)}`);
+    console.log('\n── Saal-Termine ab heute ──');
+    const today = new Date(now); today.setHours(0, 0, 0, 0);
+    for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}]`);
+    console.log(`\n── Entscheidung jetzt ──\n  Raum aktuell: ${current ?? '?'} °C | Soll aktuell: ${setNow ?? '?'} °C`);
+    console.log(`  Würde setzen: ${target} °C (${reason})`);
+    console.log('\nTESTMODUS: Es wurde nichts verändert.');
+    return;
+  }
+
+  // ── RUN: setzen + lernen ──
+  // Lernen: Aufheizphase beobachten
+  if (current != null) {
+    if (target > CFG.absenkung && (!state.phase || state.phase.target !== target)) {
+      state.phase = { target, startTemp: current, startTime: now.getTime(), done: false };
+    } else if (state.phase && !state.phase.done && current >= state.phase.target - 0.3) {
+      const hours = (now.getTime() - state.phase.startTime) / 3600000;
+      const delta = current - state.phase.startTemp;
+      if (hours > 0.25 && delta >= 1) {
+        const r = delta / hours;
+        state.rate = state.rate ? +(0.7 * state.rate + 0.3 * r).toFixed(2) : +r.toFixed(2);
+        state.samples = (state.samples || 0) + 1;
+        console.log(`📈 Gelernt: ${r.toFixed(2)} °C/h (Mittel ${state.rate} °C/h, ${state.samples} Messungen)`);
+      }
+      state.phase.done = true;
+    }
+    if (target <= CFG.absenkung) state.phase = null;
+  }
+
+  if (setNow == null || Math.abs(setNow - target) >= 0.25) {
+    await ally(dToken, `/devices/${dev.id}/commands`, {
+      method: 'POST', body: JSON.stringify({ commands: [{ code: 'temp_set', value: Math.round(target * 10) }] }),
+    });
+    console.log(`🔥 Gesetzt: ${target} °C (vorher ${setNow ?? '?'} °C) – ${reason}`);
+    state.lastSet = { target, at: now.toISOString() };
+  } else {
+    console.log(`= Unverändert ${target} °C – ${reason} (Raum ${current ?? '?'} °C)`);
+  }
+  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
+}
+
+main().catch(e => { console.error('❌ ' + e.message); process.exit(1); });
