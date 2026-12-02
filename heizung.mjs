@@ -216,7 +216,7 @@ function batteryOf(d) {
 }
 async function batteryCheck(devices) {
   const low = devices.map(d => ({ d, b: batteryOf(d) })).filter(x => x.b != null && x.b <= BATT_LIMIT);
-  for (const { d } of devices) if (MODE === 'test') {
+  for (const d of devices) if (MODE === 'test') {
     const b = batteryOf(d); console.log(`  🔋 ${d.name}: ${b == null ? 'keine Batterieangabe' : b + '%'}`);
   }
   if (!low.length || MODE !== 'run') return;
