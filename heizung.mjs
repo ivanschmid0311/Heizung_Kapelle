@@ -278,7 +278,7 @@ async function main() {
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
   console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
-  state.lastRun = { target, reason, at: now.toISOString(), raum: current };
+  if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
   if (errors) process.exit(1);
 }
