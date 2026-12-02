@@ -220,14 +220,19 @@ async function main() {
   console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e) für die Kapelle`);
   if (!thermos.length) throw new Error('Keine Thermostate gefunden.');
 
-  const sts = thermos.map(d => ({ d, st: statusMap(d.status) }));
+  const sts = [];
+  for (const d of thermos) {
+    let st = statusMap(d.status);
+    try { st = { ...st, ...statusMap((await ally(dToken, `/devices/${d.id}/status`)).result) }; } catch { /* Liste genügt */ }
+    sts.push({ d, st });
+  }
   const current = median(sts.map(x => tenth(x.st.temp_current)));
   const state = loadState();
   const { target, reason } = decide(slots, now, state, current);
   const want = Math.round(target * 10);
 
   console.log('\n── Thermostate ──');
-  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Modus ${st.mode} | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
+  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
   console.log(`  → Raumtemperatur (Median): ${current ?? '?'} °C`);
 
   if (MODE === 'test') {
@@ -267,7 +272,8 @@ async function main() {
       ? [{ code: 'manual_mode_fast', value: want }]
       : [{ code: 'mode', value: 'manual' }, { code: 'manual_mode_fast', value: want }];
     try {
-      await ally(dToken, `/devices/${d.id}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });
+      const res = await ally(dToken, `/devices/${d.id}/commands`, { method: 'POST', body: JSON.stringify({ commands }) });
+      console.log(`  → ${d.name}: ${JSON.stringify(commands.map(c => c.code + '=' + c.value))} Antwort ${JSON.stringify(res).slice(0, 120)}`);
       changed++;
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
