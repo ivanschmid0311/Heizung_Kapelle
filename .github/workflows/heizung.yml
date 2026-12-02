@@ -8,9 +8,9 @@ on:
         default: test
         type: choice
         options: [test, run]
-  # Automatischer Betrieb (Schritt 2) – wird aktiviert, sobald der Test erfolgreich war:
-  # schedule:
-  #   - cron: "*/15 * * * *"
+  # Automatischer Betrieb: alle 15 Minuten (nicht auf :00, dort ist GitHub überlastet)
+  schedule:
+    - cron: "7,22,37,52 * * * *"
 
 permissions:
   contents: write

@@ -41,6 +41,6 @@ Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) 
 ## Betrieb
 
 - **Test:** Actions → «Heizung Kapelle» → *Run workflow* → Modus `test`. Liest nur, ändert nichts.
-- **Automatisch:** In `.github/workflows/heizung.yml` den `schedule`-Block aktivieren (alle 15 Minuten).
+- **Automatisch:** läuft alle 15 Minuten (Zeitplan in `.github/workflows/heizung.yml`). Stoppen: Actions → «Heizung Kapelle» → «…» → *Disable workflow*.
 
 In der Ally-App darf für die Kapelle kein eigener Zeitplan aktiv sein, sonst überschreiben sich App und Skript gegenseitig.
