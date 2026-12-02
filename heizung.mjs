@@ -183,15 +183,48 @@ function loadState() {
   if (!existsSync(STATE_FILE)) return { rate: null, samples: 0, phase: null, lastSet: null };
   try { return JSON.parse(readFileSync(STATE_FILE, 'utf8')); } catch { return { rate: null, samples: 0, phase: null, lastSet: null }; }
 }
+// ── Aussentemperatur Bern (Open-Meteo, kostenlos, ohne Schlüssel) ──
+let AUSSEN = null;
+async function loadOutside() {
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=46.94&longitude=7.43&current=temperature_2m&timezone=Europe%2FZurich');
+    const j = await r.json();
+    const t = j?.current?.temperature_2m;
+    if (typeof t === 'number') AUSSEN = t;
+  } catch { /* ohne Aussentemperatur weiter */ }
+  return AUSSEN;
+}
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// Aufheizgeschwindigkeit (°C/h) für die aktuelle Aussentemperatur
+function rateFor(state, tOut) {
+  const ms = (state.messungen || []).filter(m => m.rate > 0);
+  if (ms.length < 3) return null;
+  const withT = ms.filter(m => typeof m.aussen === 'number');
+  if (tOut != null && withT.length >= 4) {
+    const xs = withT.map(m => m.aussen), ys = withT.map(m => m.rate);
+    const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length;
+    const spread = Math.max(...xs) - Math.min(...xs);
+    const sxx = xs.reduce((a, x) => a + (x - mx) ** 2, 0);
+    const b = sxx ? xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / sxx : 0;
+    if (spread >= 4 && b > 0) return clamp(my + b * (tOut - mx), my * 0.4, my * 1.6); // echte Messkurve
+    return my * clamp(1 + 0.03 * (tOut - mx), 0.6, 1.3);                               // Mittel + Faustregel
+  }
+  const recent = ms.slice(-6), my = recent.reduce((a, m) => a + m.rate, 0) / recent.length;
+  return my;
+}
+
 function leadMinutes(state, current, target) {
   const need = Math.max(0, target - (current ?? CFG.absenkung));
-  if (!state.rate || state.samples < 3 || current == null) {
-    // Noch nicht genug gelernt: Startwert gilt für 6 Grad Unterschied (15→21), bei weniger Unterschied entsprechend kürzer
-    const m = CFG.vorheizenStartMin * Math.min(1, need / 6) + (state.extraPuffer || 0);
-    return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
+  const rate = rateFor(state, AUSSEN);
+  if (!rate || current == null) {
+    // Noch nicht genug gelernt: Startwert für 6 °C Unterschied, kälter draussen → länger (3 % pro °C unter 5 °C)
+    const kaelte = AUSSEN == null ? 1 : clamp(1 + 0.03 * (5 - AUSSEN), 0.8, 1.5);
+    const m = CFG.vorheizenStartMin * Math.min(1, need / 6) * kaelte + (state.extraPuffer || 0);
+    return Math.round(clamp(m, CFG.vorheizenMinMin, CFG.vorheizenMaxMin));
   }
-  const m = (need / state.rate) * 60 + CFG.pufferMin + (state.extraPuffer || 0);
-  return Math.round(Math.min(CFG.vorheizenMaxMin, Math.max(CFG.vorheizenMinMin, m)));
+  const m = (need / rate) * 60 + CFG.pufferMin + (state.extraPuffer || 0);
+  return Math.round(clamp(m, CFG.vorheizenMinMin, CFG.vorheizenMaxMin));
 }
 
 function decide(slots, now, state, current) {
@@ -285,6 +318,8 @@ async function main() {
   }
   const current = median(sts.map(x => tenth(x.st.temp_current)));
   const state = loadState();
+  await loadOutside();
+  console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
   const { target, reason, chosen } = decide(slots, now, state, current);
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
@@ -318,7 +353,7 @@ async function main() {
   // ── RUN: lernen ──
   if (current != null) {
     if (target > CFG.absenkung && (!state.phase || state.phase.target !== target)) {
-      state.phase = { target, startTemp: current, startTime: now.getTime(), done: false };
+      state.phase = { target, startTemp: current, startTime: now.getTime(), done: false, aussen: AUSSEN };
     } else if (state.phase && !state.phase.done && current >= state.phase.target - 0.3) {
       const hours = (now.getTime() - state.phase.startTime) / 3600000;
       const delta = current - state.phase.startTemp;
@@ -329,7 +364,9 @@ async function main() {
         const r = delta / hours;
         state.rate = state.rate ? +(0.7 * state.rate + 0.3 * r).toFixed(2) : +r.toFixed(2);
         state.samples = (state.samples || 0) + 1;
-        console.log(`📈 Gelernt: ${r.toFixed(2)} °C/h (Mittel ${state.rate} °C/h, ${state.samples} Messungen)`);
+        const aussen = state.phase.aussen ?? AUSSEN;
+        state.messungen = [...(state.messungen || []), { datum: isoDate(now), rate: +r.toFixed(2), aussen, von: state.phase.startTemp, bis: current }].slice(-30);
+        console.log(`📈 Gelernt: ${r.toFixed(2)} °C/h bei ${aussen ?? '?'} °C aussen (${state.samples} Messungen)`);
       }
       state.phase.done = true;
     }
