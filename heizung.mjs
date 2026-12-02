@@ -198,7 +198,7 @@ function decide(slots, now, state, current) {
 
 const fmtT = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
 const fmtD = d => d.toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'numeric' });
-function need(k) { const v = process.env[k]; if (!v) throw new Error(`Secret ${k} fehlt.`); return v; }
+function need(k) { const v = (process.env[k] || '').trim(); if (!v) throw new Error(`Secret ${k} fehlt.`); return v; }
 const tenth = v => (typeof v === 'number' ? v / 10 : null);
 
 // ── Hauptprogramm ───────────────────────────────────────────────
