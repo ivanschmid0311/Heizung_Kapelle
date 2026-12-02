@@ -1,11 +1,11 @@
 {
-  "rate": null,
-  "samples": 0,
+  "rate": 1.64,
+  "samples": 1,
   "phase": {
     "target": 18,
     "startTemp": 15.8,
     "startTime": 1796204979670,
-    "done": false
+    "done": true
   },
   "lastSet": {
     "target": 18,
