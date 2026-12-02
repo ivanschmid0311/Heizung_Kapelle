@@ -4,7 +4,7 @@ Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) 
 
 - **Belegung:** Temperatur je nach Termin (Stichwort im Titel oder in der Notiz)
 - **Keine Belegung:** Absenkung auf 15 °C; bei Terminen über 1 Std. schon 15 Min. vor Ende (ausser Geigenunterricht)
-- **Vorheizen:** am Anfang 90 Minuten vor jedem Termin; danach lernt das Skript, wie schnell der Saal aufheizt (`state.json`), und passt den Vorlauf an (mind. 45 Min., max. 4 Std., plus 20 Min. Puffer).
+- **Vorheizen:** am Anfang ca. 110 Minuten für 6 °C Unterschied (weniger Unterschied → kürzer); danach lernt das Skript, wie schnell der Saal aufheizt (`state.json`), und passt den Vorlauf an (mind. 45 Min., max. 4 Std., plus 20 Min. Puffer).
 
 | Termin (Stichwort) | Temperatur |
 |---|---|

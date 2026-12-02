@@ -21,7 +21,7 @@ const DEFAULTS = {
   geraete: [],                        // leer = alle Heizkörper-Thermostate; sonst Liste der Namen
   standard: 21.0,                     // °C bei Belegung
   absenkung: 15.0,                    // °C ohne Belegung
-  vorheizenStartMin: 90,              // Vorheizen, bis genug gelernt ist
+  vorheizenStartMin: 110,             // Vorheizen für 6 °C Unterschied, bis genug gelernt ist (Erfahrung: 15→21,5 °C in ca. 2 Std.)
   vorheizenMinMin: 45,                // nie kürzer als das
   vorheizenMaxMin: 240,               // nie länger als das
   pufferMin: 20,                      // Sicherheitspuffer (GitHub-Verspätung)
@@ -289,7 +289,10 @@ async function main() {
     } else if (state.phase && !state.phase.done && current >= state.phase.target - 0.3) {
       const hours = (now.getTime() - state.phase.startTime) / 3600000;
       const delta = current - state.phase.startTemp;
-      if (hours > 0.25 && delta >= 1) {
+      // Nur lernen, wenn der vorige Lauf kurz zuvor war – sonst wissen wir nicht, WANN das Ziel erreicht wurde
+      const gapMin = state.lastRunAt ? (now.getTime() - state.lastRunAt) / 60000 : 999;
+      if (gapMin > 25) console.log(`ℹ️ Ziel erreicht, aber letzter Lauf vor ${Math.round(gapMin)} Min. – keine Messung.`);
+      else if (hours > 0.25 && delta >= 1) {
         const r = delta / hours;
         state.rate = state.rate ? +(0.7 * state.rate + 0.3 * r).toFixed(2) : +r.toFixed(2);
         state.samples = (state.samples || 0) + 1;
@@ -317,6 +320,7 @@ async function main() {
   }
   console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
   if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
+  state.lastRunAt = now.getTime();
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
   if (errors) process.exit(1);
 }

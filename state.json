@@ -1,22 +1,11 @@
 {
-  "rate": 1.64,
-  "samples": 1,
-  "phase": {
-    "target": 18,
-    "startTemp": 15.8,
-    "startTime": 1796204979670,
-    "done": true
-  },
+  "rate": null,
+  "samples": 0,
+  "phase": null,
   "lastSet": {
     "target": 18,
-    "reason": "Vorheizen (90 Min.) für 12:00 [im Termin angegeben]",
+    "reason": "Vorheizen (90 Min.) f\u00fcr 12:00 [im Termin angegeben]",
     "at": "2026-12-02T09:49:39.670Z",
     "raum": 15.8
-  },
-  "lastRun": {
-    "target": 15,
-    "reason": "keine Belegung",
-    "at": "2026-12-02T09:28:27.069Z",
-    "raum": 14.9
   }
 }
