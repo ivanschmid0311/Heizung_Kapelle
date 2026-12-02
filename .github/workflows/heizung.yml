@@ -10,7 +10,7 @@ on:
         options: [test, run]
   # Automatischer Betrieb: alle 15 Minuten (nicht auf :00, dort ist GitHub überlastet)
   schedule:
-    - cron: "7,22,37,52 * * * *"
+    - cron: "8,23,38,53 * * * *"
 
 permissions:
   contents: write
