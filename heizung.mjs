@@ -10,7 +10,7 @@
 // Optionale Variable HEIZUNG_REGELN (JSON), siehe README.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { buildWeekList, sendMail, mondayOf } from './liste.mjs';
+import { buildWeekList, sendMail, mondayOf, dayTimes } from './liste.mjs';
 
 process.env.TZ = 'Europe/Zurich';
 const MODE = (process.env.MODE || 'test').toLowerCase();
@@ -127,7 +127,8 @@ function saalSlots(events, now) {
       const rooms = String(ev.room || '').split(',').map(s => s.trim());
       if (!rooms.includes(CFG.raum) || !ev.start || !ev.end || !ev.date) continue;
       if (!occursOn(ev, day)) continue;
-      const [sh, sm] = ev.start.split(':').map(Number), [eh, em] = ev.end.split(':').map(Number);
+      const t = dayTimes(ev, isoDate(day));
+      const [sh, sm] = t.start.split(':').map(Number), [eh, em] = t.end.split(':').map(Number);
       const start = new Date(day); start.setHours(sh, sm, 0, 0);
       const end = new Date(day); end.setHours(eh, em, 0, 0);
       if (end <= start) end.setDate(end.getDate() + 1);

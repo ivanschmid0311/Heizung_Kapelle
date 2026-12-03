@@ -9,6 +9,14 @@ const fmtDay = d => `${DAYS[d.getDay()]}, ${d.getDate()}. ${MONTHS[d.getMonth()]
 const fmtShort = d => `${d.getDate()}. ${MONTHS[d.getMonth()]}`;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// Zeiten an einem Tag (mehrtägig «durchgehend»: erster Tag ab Start, letzter Tag bis Ende, dazwischen ganztägig)
+export function dayTimes(ev, ds) {
+  if (!(ev.continuous && (ev.recurrence || 'none') === 'none' && ev.endDate && ev.endDate > ev.date)) return { start: ev.start, end: ev.end };
+  if (ds === ev.date) return { start: ev.start, end: '24:00' };
+  if (ds === ev.endDate) return { start: '00:00', end: ev.end };
+  return { start: '00:00', end: '24:00' };
+}
+
 export function mondayOf(now) {
   const d = new Date(now); d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -22,7 +30,7 @@ function allSlots(events, occursOn, from, to) {
     for (const ev of events) {
       if (!ev.date || !ev.start || !ev.end || !occursOn(ev, day)) continue;
       out.push({
-        day: new Date(day), start: ev.start, end: ev.end,
+        day: new Date(day), ...dayTimes(ev, isoDate(day)),
         rooms: String(ev.room || '').split(',').map(s => s.trim()).filter(Boolean),
         title: ev.title || '(ohne Titel)', note: ev.note || '',
       });
