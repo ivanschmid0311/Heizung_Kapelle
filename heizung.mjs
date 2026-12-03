@@ -99,7 +99,7 @@ function occursOn(ev, date) {
   const rec = ev.recurrence || 'none';
   if (Array.isArray(ev.exceptions) && ev.exceptions.includes(ds)) return false;
   if (rec !== 'none' && ds < ev.date) return false;
-  if (rec === 'none') return ev.date === ds;
+  if (rec === 'none') return ev.endDate && ev.endDate > ev.date ? (ds >= ev.date && ds <= ev.endDate) : ev.date === ds;
   if (rec === 'weekly') return date.getDay() === parseDate(ev.date).getDay();
   if (rec.startsWith('monthly-')) {
     const n = +rec.split('-')[1];
