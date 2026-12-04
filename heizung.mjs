@@ -321,7 +321,14 @@ async function main() {
   const state = loadState();
   await loadOutside();
   console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
-  const { target, reason, chosen } = decide(slots, now, state, current);
+  let { target, reason, chosen } = decide(slots, now, state, current);
+  // Zusatz von Hand (state.json → "zusatz": { "grad": 1.5, "bis": "2026-12-04T23:59:00+01:00" }): nur während Belegung/Vorheizen
+  const z = state.zusatz;
+  if (z && z.bis && now >= new Date(z.bis)) { delete state.zusatz; console.log('ℹ️ Zusatz abgelaufen und entfernt.'); }
+  else if (z && target > CFG.absenkung) {
+    target = Math.min(25, +(target + Number(z.grad || 0)).toFixed(1));
+    reason += ` · Zusatz ${z.grad > 0 ? '+' : ''}${z.grad} °C${z.bis ? ' bis ' + new Date(z.bis).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}`;
+  }
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
   if (MODE === 'run' && current != null) {
