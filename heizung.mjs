@@ -322,12 +322,16 @@ async function main() {
   await loadOutside();
   console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
   let { target, reason, chosen } = decide(slots, now, state, current);
-  // Zusatz von Hand (state.json → "zusatz": { "grad": 1.5, "bis": "2026-12-04T23:59:00+01:00" }): nur während Belegung/Vorheizen
+  // Zusatz von Hand (state.json → "zusatz"), gilt nur während Belegung/Vorheizen:
+  //   { "grad": 1.5, "bis": "…" }  → Standardwert + 1,5 °C
+  //   { "temp": 22, "von": "…", "bis": "…" } → fix 22 °C
   const z = state.zusatz;
   if (z && z.bis && now >= new Date(z.bis)) { delete state.zusatz; console.log('ℹ️ Zusatz abgelaufen und entfernt.'); }
-  else if (z && target > CFG.absenkung) {
-    target = Math.min(25, +(target + Number(z.grad || 0)).toFixed(1));
-    reason += ` · Zusatz ${z.grad > 0 ? '+' : ''}${z.grad} °C${z.bis ? ' bis ' + new Date(z.bis).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}`;
+  else if (z && (!z.von || now >= new Date(z.von)) && target > CFG.absenkung) {
+    const f = { timeZone: 'Europe/Zurich', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' };
+    if (z.temp != null) { target = Math.min(25, Number(z.temp)); reason += ` · von Hand ${z.temp} °C`; }
+    else { target = Math.min(25, +(target + Number(z.grad || 0)).toFixed(1)); reason += ` · Zusatz ${z.grad > 0 ? '+' : ''}${z.grad} °C`; }
+    if (z.bis) reason += ' bis ' + new Date(z.bis).toLocaleString('de-CH', f);
   }
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
