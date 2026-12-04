@@ -1,21 +1,15 @@
 {
   "rate": 4.19,
   "samples": 4,
-  "phase": {
-    "target": 22.5,
-    "startTemp": 21.3,
-    "startTime": 1796381178019,
-    "done": true,
-    "aussen": 0.5
-  },
+  "phase": null,
   "lastSet": {
-    "target": 22.5,
-    "reason": "Belegung bis 17:00 [Standard] · Zusatz +1.5 °C bis 4.12., 23:59",
-    "at": "2026-12-04T10:46:18.019Z",
-    "raum": 21.3
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-04T15:45:37.998Z",
+    "raum": 22.3
   },
-  "lastRunAt": 1796398257784,
-  "heizenFuer": "2026-12-04T08:00:00.000Z",
+  "lastRunAt": 1796399137998,
+  "heizenFuer": null,
   "messungen": [
     {
       "datum": "2026-12-02",
