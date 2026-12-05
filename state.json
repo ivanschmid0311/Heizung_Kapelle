@@ -14,7 +14,7 @@
     "at": "2026-12-05T06:30:53.474Z",
     "raum": 15
   },
-  "lastRunAt": 1796456731940,
+  "lastRunAt": 1796457662759,
   "heizenFuer": "2026-12-05T08:00:00.000Z",
   "messungen": [
     {
@@ -46,8 +46,8 @@
       "bis": 22.3
     }
   ],
-  "kontrolliert": "2026-12-04T08:00:00.000Z",
-  "extraPuffer": -10,
+  "kontrolliert": "2026-12-05T08:00:00.000Z",
+  "extraPuffer": -15,
   "kontrollen": [
     {
       "termin": "19:30",
@@ -66,6 +66,12 @@
       "datum": "2026-12-04",
       "soll": 21,
       "ist": 20.6
+    },
+    {
+      "termin": "09:00",
+      "datum": "2026-12-05",
+      "soll": 21,
+      "ist": 21.1
     }
   ],
   "zusatz": {
