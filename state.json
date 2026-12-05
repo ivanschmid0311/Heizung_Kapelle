@@ -1,11 +1,11 @@
 {
-  "rate": 4.14,
-  "samples": 5,
+  "rate": 4.59,
+  "samples": 6,
   "phase": {
     "target": 22,
     "startTemp": 19.7,
     "startTime": 1796487343609,
-    "done": false,
+    "done": true,
     "aussen": 0.4
   },
   "lastSet": {
@@ -14,7 +14,7 @@
     "at": "2026-12-05T16:15:43.609Z",
     "raum": 19.7
   },
-  "lastRunAt": 1796488256660,
+  "lastRunAt": 1796489132952,
   "heizenFuer": "2026-12-05T17:00:00.000Z",
   "messungen": [
     {
@@ -51,6 +51,13 @@
       "aussen": -0.7,
       "von": 15,
       "bis": 22
+    },
+    {
+      "datum": "2026-12-05",
+      "rate": 5.63,
+      "aussen": 0.4,
+      "von": 19.7,
+      "bis": 22.5
     }
   ],
   "kontrolliert": "2026-12-05T08:00:00.000Z",
