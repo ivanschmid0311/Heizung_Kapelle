@@ -160,12 +160,26 @@ async function danfossToken() {
   const why = j.error_description || j.error || j.fault?.faultstring || j2.error_description || j2.error || '';
   throw new Error(`Danfoss-Login fehlgeschlagen (HTTP ${r.status}/${r2.status}${why ? ': ' + why : ''}). Key/Secret prüfen.`);
 }
+// Danfoss hat ab und zu kurze Serverfehler (HTTP 500/502/503/504, 429) – dann bis zu 2× wiederholen (nach 5 und 15 Sek.).
+// Befehle sind gefahrlos wiederholbar: es wird immer derselbe Sollwert gesetzt.
+const sleep = ms => new Promise(res => setTimeout(res, ms));
 async function ally(token, path, opts = {}) {
-  const r = await fetch(ALLY + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers || {}) } });
-  const txt = await r.text();
-  let j; try { j = JSON.parse(txt); } catch { j = { raw: txt }; }
-  if (!r.ok) throw new Error(`Danfoss ${opts.method || 'GET'} ${path}: HTTP ${r.status} ${txt.slice(0, 200)}`);
-  return j;
+  const waits = [5000, 15000];
+  for (let i = 0; ; i++) {
+    let r, txt, netErr = null;
+    try {
+      r = await fetch(ALLY + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+      txt = await r.text();
+    } catch (e) { netErr = e; }
+    const retryable = netErr || r.status === 429 || r.status >= 500;
+    if (!netErr && r.ok) { try { return JSON.parse(txt); } catch { return { raw: txt }; } }
+    const msg = netErr ? `Netzwerkfehler: ${netErr.message}` : `HTTP ${r.status} ${String(txt).slice(0, 200)}`;
+    if (retryable && i < waits.length) {
+      console.log(`↻ Danfoss ${opts.method || 'GET'} ${path}: ${netErr ? 'Netzwerkfehler' : 'HTTP ' + r.status} – neuer Versuch in ${waits[i] / 1000} Sek.`);
+      await sleep(waits[i]); continue;
+    }
+    throw new Error(`Danfoss ${opts.method || 'GET'} ${path}: ${msg}`);
+  }
 }
 const statusMap = list => Object.fromEntries((list || []).map(s => [s.code, s.value]));
 
