@@ -37,6 +37,10 @@ const DEFAULTS = {
   warmAb: [
     { wochentag: 0, beginn: '09:00', warmAb: '10:30' },   // Sonntag-Gottesdienst: Termin ab 9:00, Gottesdienst erst 10:30
   ],
+  // Termine, bei denen früher abgeschaltet werden soll, als sie im Belegungsplan enden
+  warmBis: [
+    { wochentag: 0, beginn: '14:30', warmBis: '17:00' },  // Sonntagnachmittag: Termin bis 18:30, Heizung nur bis 17:00
+  ],
 };
 let CFG = { ...DEFAULTS };
 if (process.env.HEIZUNG_REGELN) {
@@ -137,6 +141,8 @@ function saalSlots(events, now) {
       const w = (CFG.warmAb || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
       if (w) { const [wh, wm] = w.warmAb.split(':').map(Number); start.setHours(wh, wm, 0, 0); }
       const end = new Date(day); end.setHours(eh, em, 0, 0);
+      const wb = (CFG.warmBis || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
+      if (wb) { const [bh, bm] = wb.warmBis.split(':').map(Number); end.setHours(bh, bm, 0, 0); }
       if (end <= start) end.setDate(end.getDate() + 1);
       slots.push({ start, end, ...tempFor(ev) });
     }
