@@ -33,6 +33,10 @@ const DEFAULTS = {
     { stichwort: 'Falvai', temp: 21.5, frueherAbsenkenMin: 0 },
     { stichwort: 'Ballett', temp: 18.0 },
   ],
+  // Termine, die im Belegungsplan früher beginnen, als es warm sein muss (wochentag: 0 = Sonntag)
+  warmAb: [
+    { wochentag: 0, beginn: '09:00', warmAb: '10:30' },   // Sonntag-Gottesdienst: Termin ab 9:00, Gottesdienst erst 10:30
+  ],
 };
 let CFG = { ...DEFAULTS };
 if (process.env.HEIZUNG_REGELN) {
@@ -130,6 +134,8 @@ function saalSlots(events, now) {
       const t = dayTimes(ev, isoDate(day));
       const [sh, sm] = t.start.split(':').map(Number), [eh, em] = t.end.split(':').map(Number);
       const start = new Date(day); start.setHours(sh, sm, 0, 0);
+      const w = (CFG.warmAb || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
+      if (w) { const [wh, wm] = w.warmAb.split(':').map(Number); start.setHours(wh, wm, 0, 0); }
       const end = new Date(day); end.setHours(eh, em, 0, 0);
       if (end <= start) end.setDate(end.getDate() + 1);
       slots.push({ start, end, ...tempFor(ev) });
