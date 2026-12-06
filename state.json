@@ -1,11 +1,11 @@
 {
-  "rate": 5.64,
-  "samples": 7,
+  "rate": 4.39,
+  "samples": 8,
   "phase": {
     "target": 21,
     "startTemp": 19.7,
     "startTime": 1796546733082,
-    "done": false,
+    "done": true,
     "aussen": -0.9
   },
   "lastSet": {
@@ -14,7 +14,7 @@
     "at": "2026-12-06T08:45:33.082Z",
     "raum": 19.7
   },
-  "lastRunAt": 1796548537601,
+  "lastRunAt": 1796549447884,
   "heizenFuer": "2026-12-06T09:30:00.000Z",
   "messungen": [
     {
@@ -65,9 +65,16 @@
       "aussen": -1.1,
       "von": 15.1,
       "bis": 21.2
+    },
+    {
+      "datum": "2026-12-06",
+      "rate": 1.46,
+      "aussen": -0.9,
+      "von": 19.7,
+      "bis": 20.8
     }
   ],
-  "kontrolliert": "2026-12-06T08:00:00.000Z",
+  "kontrolliert": "2026-12-06T09:30:00.000Z",
   "extraPuffer": -15,
   "kontrollen": [
     {
@@ -105,6 +112,12 @@
       "datum": "2026-12-06",
       "soll": 21,
       "ist": 21.8
+    },
+    {
+      "termin": "10:30",
+      "datum": "2026-12-06",
+      "soll": 21,
+      "ist": 20.8
     }
   ]
 }
