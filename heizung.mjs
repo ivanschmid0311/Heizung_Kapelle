@@ -39,7 +39,8 @@ const DEFAULTS = {
   ],
   // Termine, bei denen früher abgeschaltet werden soll, als sie im Belegungsplan enden
   warmBis: [
-    { wochentag: 0, beginn: '14:30', warmBis: '17:00' },  // Sonntagnachmittag: Termin bis 18:30, Heizung nur bis 17:00
+    { wochentag: 0, beginn: '14:30', warmBis: '17:00' },  // alter Sonntagnachmittag-Termin (14:30–18:30), bis er gelöscht ist
+    { wochentag: 0, beginn: '15:00', warmBis: '17:00' },  // Koreaner im Saal So 15:00–17:30: Heizung nur bis 17:00 (Restwärme)
   ],
 };
 let CFG = { ...DEFAULTS };
