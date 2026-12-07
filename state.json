@@ -1,21 +1,15 @@
 {
   "rate": 4.39,
   "samples": 8,
-  "phase": {
-    "target": 22,
-    "startTemp": 21.2,
-    "startTime": 1796648685753,
-    "done": true,
-    "aussen": -0.4
-  },
+  "phase": null,
   "lastSet": {
-    "target": 22,
-    "reason": "Belegung bis 18:00 [Geigenunterricht]",
-    "at": "2026-12-07T13:04:45.753Z",
-    "raum": 21.2
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-07T16:30:50.683Z",
+    "raum": 21.9
   },
-  "lastRunAt": 1796660136615,
-  "heizenFuer": "2026-12-07T13:00:00.000Z",
+  "lastRunAt": 1796661050683,
+  "heizenFuer": null,
   "messungen": [
     {
       "datum": "2026-12-02",
