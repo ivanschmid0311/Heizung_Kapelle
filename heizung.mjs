@@ -29,8 +29,8 @@ const DEFAULTS = {
   nachlaufMin: 0,                     // nach Terminende noch warm halten
   frueherAbsenkenMin: 15,             // so viele Minuten vor Terminende schon absenken (Restwärme reicht)
   regeln: [                           // Stichwort im Titel oder in der Notiz → Temperatur
-    { stichwort: 'Geigenunterricht', temp: 21.5, frueherAbsenkenMin: 0 },
-    { stichwort: 'Falvai', temp: 21.5, frueherAbsenkenMin: 0 },
+    { stichwort: 'Geigenunterricht', temp: 22.0, frueherAbsenkenMin: 0 },
+    { stichwort: 'Falvai', temp: 22.0, frueherAbsenkenMin: 0 },
     { stichwort: 'Ballett', temp: 18.0 },
   ],
   // Termine, die im Belegungsplan früher beginnen, als es warm sein muss (wochentag: 0 = Sonntag)
