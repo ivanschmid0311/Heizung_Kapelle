@@ -2,19 +2,19 @@
   "rate": 4.39,
   "samples": 8,
   "phase": {
-    "target": 21.5,
-    "startTemp": 15.1,
-    "startTime": 1796643060177,
+    "target": 22,
+    "startTemp": 21.2,
+    "startTime": 1796648685753,
     "done": false,
-    "aussen": -0.5
+    "aussen": -0.4
   },
   "lastSet": {
-    "target": 21.5,
-    "reason": "Vorheizen (106 Min.) für 14:00 [Geigenunterricht]",
-    "at": "2026-12-07T11:31:00.177Z",
-    "raum": 15.1
+    "target": 22,
+    "reason": "Belegung bis 18:00 [Geigenunterricht]",
+    "at": "2026-12-07T13:04:45.753Z",
+    "raum": 21.2
   },
-  "lastRunAt": 1796648469996,
+  "lastRunAt": 1796648685753,
   "heizenFuer": "2026-12-07T13:00:00.000Z",
   "messungen": [
     {
