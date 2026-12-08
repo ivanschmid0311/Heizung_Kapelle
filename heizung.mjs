@@ -145,7 +145,7 @@ function saalSlots(events, now) {
       const wb = (CFG.warmBis || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
       if (wb) { const [bh, bm] = wb.warmBis.split(':').map(Number); end.setHours(bh, bm, 0, 0); }
       if (end <= start) end.setDate(end.getDate() + 1);
-      slots.push({ start, end, ...tempFor(ev) });
+      slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tempFor(ev) });
     }
   }
   return slots.sort((a, b) => a.start - b.start);
@@ -383,7 +383,7 @@ async function main() {
   if (MODE === 'test') {
     console.log('\n── Saal-Termine ab heute ──');
     const today = new Date(now); today.setHours(0, 0, 0, 0);
-    for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}]${s.frueher ? ` · Absenkung ${s.frueher} Min. vor Ende` : ''}`);
+    for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}] «${s.titel}» (${s.id})${s.frueher ? ` · Absenkung ${s.frueher} Min. vor Ende` : ''}`);
     console.log(`\n── Entscheidung jetzt ──\n  Würde setzen: ${target} °C (${reason})`);
     console.log('\nTESTMODUS: Es wurde nichts verändert.');
     return;
