@@ -38,6 +38,10 @@ const DEFAULTS = {
     { wochentag: 0, beginn: '09:00', warmAb: '10:30' },   // Sonntag-Gottesdienst: Termin ab 9:00, Gottesdienst erst 10:30
   ],
   // Termine, bei denen früher abgeschaltet werden soll, als sie im Belegungsplan enden
+  // Temperatur nach Wochentag und Tageszeit (gilt, wenn im Termin keine Temperatur steht)
+  tempNachTag: [
+    { wochentag: 3, abStunde: 17, temp: 22.0 },   // Mittwochabend: wenige Leute → 22 °C
+  ],
   warmBis: [
     { wochentag: 0, beginn: '14:30', warmBis: '17:00' },  // alter Sonntagnachmittag-Termin (14:30–18:30), bis er gelöscht ist
     { wochentag: 0, beginn: '15:00', warmBis: '17:00' },  // Koreaner im Saal So 15:00–17:30: Heizung nur bis 17:00 (Restwärme)
@@ -145,7 +149,10 @@ function saalSlots(events, now) {
       const wb = (CFG.warmBis || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
       if (wb) { const [bh, bm] = wb.warmBis.split(':').map(Number); end.setHours(bh, bm, 0, 0); }
       if (end <= start) end.setDate(end.getDate() + 1);
-      slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tempFor(ev) });
+      const tf = tempFor(ev);
+      const tt = (CFG.tempNachTag || []).find(x => x.wochentag === day.getDay() && sh >= (x.abStunde ?? 0));
+      if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
+      slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tf });
     }
   }
   return slots.sort((a, b) => a.start - b.start);
