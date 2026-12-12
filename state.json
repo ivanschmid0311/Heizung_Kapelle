@@ -2,20 +2,20 @@
   "rate": 4.03,
   "samples": 11,
   "phase": {
-    "target": 18,
-    "startTemp": 15.1,
-    "startTime": 1797057940155,
-    "done": true,
-    "aussen": -0.5
+    "target": 21,
+    "startTemp": 17.4,
+    "startTime": 1797072333104,
+    "done": false,
+    "aussen": 0.9
   },
   "lastSet": {
-    "target": 18,
-    "reason": "Vorheizen (79 Min.) für 09:00 [Ballett]",
-    "at": "2026-12-12T06:45:40.155Z",
-    "raum": 15.1
+    "target": 21,
+    "reason": "Vorheizen (78 Min.) für 13:00 [Standard]",
+    "at": "2026-12-12T10:45:33.104Z",
+    "raum": 17.4
   },
-  "lastRunAt": 1797071452767,
-  "heizenFuer": "2026-12-12T08:00:00.000Z",
+  "lastRunAt": 1797072333104,
+  "heizenFuer": "2026-12-12T12:00:00.000Z",
   "messungen": [
     {
       "datum": "2026-12-02",
