@@ -1,15 +1,21 @@
 {
   "rate": 3.27,
   "samples": 10,
-  "phase": null,
-  "lastSet": {
-    "target": 15,
-    "reason": "keine Belegung",
-    "at": "2026-12-11T23:15:31.537Z",
-    "raum": 12.9
+  "phase": {
+    "target": 18,
+    "startTemp": 15.1,
+    "startTime": 1797057940155,
+    "done": false,
+    "aussen": -0.5
   },
-  "lastRunAt": 1797057055899,
-  "heizenFuer": null,
+  "lastSet": {
+    "target": 18,
+    "reason": "Vorheizen (79 Min.) für 09:00 [Ballett]",
+    "at": "2026-12-12T06:45:40.155Z",
+    "raum": 15.1
+  },
+  "lastRunAt": 1797057940155,
+  "heizenFuer": "2026-12-12T08:00:00.000Z",
   "messungen": [
     {
       "datum": "2026-12-02",
