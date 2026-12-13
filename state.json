@@ -1,21 +1,15 @@
 {
   "rate": 4.45,
   "samples": 15,
-  "phase": {
-    "target": 21,
-    "startTemp": 18.3,
-    "startTime": 1797182134651,
-    "done": true,
-    "aussen": 5.9
-  },
+  "phase": null,
   "lastSet": {
-    "target": 21,
-    "reason": "Vorheizen (57 Min.) für 19:00 [Standard]",
-    "at": "2026-12-13T17:15:34.651Z",
-    "raum": 18.3
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-13T20:15:31.967Z",
+    "raum": 21
   },
-  "lastRunAt": 1797192059401,
-  "heizenFuer": "2026-12-13T18:00:00.000Z",
+  "lastRunAt": 1797192931967,
+  "heizenFuer": null,
   "messungen": [
     {
       "datum": "2026-12-02",
