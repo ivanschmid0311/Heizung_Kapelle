@@ -359,9 +359,14 @@ async function main() {
   // Zusatz von Hand (state.json → "zusatz"), gilt nur während Belegung/Vorheizen:
   //   { "grad": 1.5, "bis": "…" }  → Standardwert + 1,5 °C
   //   { "temp": 22, "von": "…", "bis": "…" } → fix 22 °C
-  const z = state.zusatz;
-  if (z && z.bis && now >= new Date(z.bis)) { delete state.zusatz; console.log('ℹ️ Zusatz abgelaufen und entfernt.'); }
-  else if (z && (!z.von || now >= new Date(z.von)) && target > CFG.absenkung) {
+  // Auch als Liste möglich: [{ "temp": 18, "bis": "…" }, { "temp": 15, "von": "…", "bis": "…" }] – es gilt der erste aktive Eintrag.
+  let zl = Array.isArray(state.zusatz) ? state.zusatz : (state.zusatz ? [state.zusatz] : []);
+  const vorher = zl.length;
+  zl = zl.filter(x => !(x && x.bis && now >= new Date(x.bis)));
+  if (zl.length < vorher) console.log('ℹ️ Zusatz abgelaufen und entfernt.');
+  if (zl.length) state.zusatz = Array.isArray(state.zusatz) ? zl : zl[0]; else delete state.zusatz;
+  const z = zl.find(x => x && (!x.von || now >= new Date(x.von)));
+  if (z && target > CFG.absenkung) {
     const f = { timeZone: 'Europe/Zurich', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' };
     if (z.temp != null) { target = Math.min(25, Number(z.temp)); reason += ` · von Hand ${z.temp} °C`; }
     else { target = Math.min(25, +(target + Number(z.grad || 0)).toFixed(1)); reason += ` · Zusatz ${z.grad > 0 ? '+' : ''}${z.grad} °C`; }
@@ -369,7 +374,7 @@ async function main() {
   }
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
-  if (MODE === 'run' && current != null) {
+  if (MODE === 'run' && current != null && !z) {  // nicht bei Zusatz von Hand (Soll weicht vom Termin ab)
     const started = slots.find(x => now >= x.start && now - x.start < 20 * 60000 && x.temp > CFG.absenkung);
     if (started && state.kontrolliert !== started.start.toISOString()) {
       state.kontrolliert = started.start.toISOString();
