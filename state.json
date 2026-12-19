@@ -1,14 +1,20 @@
 {
   "rate": 5.11,
   "samples": 19,
-  "phase": null,
-  "lastSet": {
-    "target": 15,
-    "reason": "keine Belegung",
-    "at": "2026-12-17T17:15:34.427Z",
-    "raum": 17.9
+  "phase": {
+    "target": 18,
+    "startTemp": 14.7,
+    "startTime": 1797699643290,
+    "done": false,
+    "aussen": 4.9
   },
-  "lastRunAt": 1797698743106,
+  "lastSet": {
+    "target": 18,
+    "reason": "Belegung bis 22:00 [Standard] · von Hand 18 °C bis 19.12., 20:00",
+    "at": "2026-12-19T17:00:43.290Z",
+    "raum": 14.7
+  },
+  "lastRunAt": 1797699643290,
   "heizenFuer": "2026-12-19T17:00:00.000Z",
   "messungen": [
     {
@@ -271,10 +277,6 @@
   ],
   "lastListe": "2026-12-14",
   "zusatz": [
-    {
-      "temp": 15,
-      "bis": "2026-12-19T17:50:00+01:00"
-    },
     {
       "temp": 18,
       "bis": "2026-12-19T20:00:00+01:00"
