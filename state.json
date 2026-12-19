@@ -8,8 +8,8 @@
     "at": "2026-12-17T17:15:34.427Z",
     "raum": 17.9
   },
-  "lastRunAt": 1797693338311,
-  "heizenFuer": null,
+  "lastRunAt": 1797694233753,
+  "heizenFuer": "2026-12-19T17:00:00.000Z",
   "messungen": [
     {
       "datum": "2026-12-02",
