@@ -232,9 +232,14 @@ async function loadOutside() {
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // Aufheizgeschwindigkeit (°C/h) für die aktuelle Aussentemperatur
-function rateFor(state, tOut) {
-  const ms = (state.messungen || []).filter(m => m.rate > 0);
-  if (ms.length < 3) return null;
+// Vorsichtig gerechnet: nie mehr als das 35-%-Quantil aller Messungen (die Messungen streuen stark,
+// ein optimistischer Wert macht den Saal zu spät warm – z. B. So 20.12.2026: geplant 5,5 °C/h, real ~3 °C/h).
+function quantil(arr, q) {
+  const a = [...arr].sort((x, y) => x - y);
+  const i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return a[lo] + (a[hi] - a[lo]) * (i - lo);
+}
+function rateModel(ms, tOut) {
   const withT = ms.filter(m => typeof m.aussen === 'number');
   if (tOut != null && withT.length >= 4) {
     const xs = withT.map(m => m.aussen), ys = withT.map(m => m.rate);
@@ -245,8 +250,14 @@ function rateFor(state, tOut) {
     if (spread >= 4 && b > 0) return clamp(my + b * (tOut - mx), my * 0.4, my * 1.6); // echte Messkurve
     return my * clamp(1 + 0.03 * (tOut - mx), 0.6, 1.3);                               // Mittel + Faustregel
   }
-  const recent = ms.slice(-6), my = recent.reduce((a, m) => a + m.rate, 0) / recent.length;
-  return my;
+  const recent = ms.slice(-6);
+  return recent.reduce((a, m) => a + m.rate, 0) / recent.length;
+}
+function rateFor(state, tOut) {
+  const ms = (state.messungen || []).filter(m => m.rate > 0);
+  if (ms.length < 3) return null;
+  const vorsichtig = quantil(ms.map(m => m.rate), CFG.rateQuantil ?? 0.35);
+  return clamp(Math.min(rateModel(ms, tOut), vorsichtig), 1.5, 10);
 }
 
 function leadMinutes(state, current, target) {
@@ -258,7 +269,9 @@ function leadMinutes(state, current, target) {
     const m = CFG.vorheizenStartMin * Math.min(1, need / 6) * kaelte + (state.extraPuffer || 0);
     return Math.round(clamp(m, CFG.vorheizenMinMin, CFG.vorheizenMaxMin));
   }
-  const m = (need / rate) * 60 + CFG.pufferMin + (state.extraPuffer || 0);
+  const gelernt = (need / rate) * 60 + CFG.pufferMin;
+  const minimum = CFG.vorheizenStartMin * Math.min(1, need / 6);   // Erfahrungswert: 6 °C ≈ 110 Min.
+  const m = Math.max(gelernt, minimum) + (state.extraPuffer || 0);
   return Math.round(clamp(m, CFG.vorheizenMinMin, CFG.vorheizenMaxMin));
 }
 
@@ -308,6 +321,21 @@ async function batteryCheck(devices) {
     await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['batterie'],
       body: `Die Batterie von **${d.name}** (${d.device_type || 'Gerät'}) steht bei **${b}%** (Warnschwelle ${BATT_LIMIT}%).\n\nBitte Batterie wechseln und dieses Issue danach schliessen.` }) });
     console.log(`⚠️ Batterie-Warnung erstellt: ${d.name} ${b}%`);
+  }
+}
+
+// ── Heizkörper, die wiederholt nicht warm werden (GitHub-Issue → E-Mail) ──
+async function meldeNachzuegler(liste) {
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN;
+  if (!repo || !token) return;
+  const gh = (path, opts = {}) => fetch('https://api.github.com/repos/' + repo + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', ...(opts.headers || {}) } }).then(r => r.json());
+  const open = await gh('/issues?state=open&labels=heizkoerper&per_page=100');
+  for (const { name, e } of liste) {
+    const title = `🥶 Heizkörper wird nicht warm: ${name}`;
+    if (Array.isArray(open) && open.some(i => i.title === title)) continue;
+    await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['heizkoerper'],
+      body: `**${name}** war zu Terminbeginn ${e.mal}× in Folge deutlich kälter als der Rest des Saals:\n\n${e.werte.map(w => '- ' + w).join('\n')}\n\nBitte prüfen: Wird der Heizkörper warm? Ventil klemmt? Thermostat richtig montiert? Fenster/Tür in der Nähe?\nDanach dieses Issue schliessen.` }) });
+    console.log(`⚠️ Nachzügler-Meldung erstellt: ${name}`);
   }
 }
 
@@ -384,6 +412,22 @@ async function main() {
       else if (diff > -0.2) state.extraPuffer = Math.max(-15, old - 5);  // warm genug → nächstes Mal etwas später
       state.kontrollen = [...(state.kontrollen || []), { termin: fmtT(started.start), datum: isoDate(started.start), soll: started.temp, ist: current }].slice(-20);
       console.log(`🎯 Kontrolle Terminbeginn ${fmtT(started.start)}: ${current} °C bei Soll ${started.temp} °C → Zusatzpuffer ${old} → ${state.extraPuffer ?? old} Min.`);
+      // Einzelne Heizkörper, die zu Terminbeginn deutlich kälter sind als der Rest → beobachten
+      const nz = state.nachzuegler || {};
+      const zuKalt = [];
+      for (const { d, st } of sts) {
+        const t = tenth(st.temp_current); if (t == null) continue;
+        const e = nz[d.name] || { mal: 0, werte: [] };
+        if (t < Math.min(current, started.temp) - 1.5) {
+          e.mal++; e.werte = [...e.werte, `${isoDate(started.start)} ${fmtT(started.start)}: ${t} °C (Median ${current} °C)`].slice(-5);
+          zuKalt.push({ name: d.name, t, e });
+        } else { e.mal = 0; e.werte = []; }
+        nz[d.name] = e;
+      }
+      state.nachzuegler = nz;
+      for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C bei Median ${current} °C (${e.mal}× in Folge)`);
+      const melden = zuKalt.filter(x => x.e.mal >= (CFG.nachzueglerMeldenAb ?? 3));
+      if (melden.length) { try { await meldeNachzuegler(melden); } catch (err) { console.log('⚠️ Nachzügler-Meldung: ' + err.message); } }
     }
   }
   const want = Math.round(target * 10);
