@@ -10,11 +10,11 @@
   },
   "lastSet": {
     "target": 21,
-    "reason": "Vorheizen (113 Min.) für 15:00 [Standard]",
-    "at": "2026-12-20T12:15:27.454Z",
-    "raum": 15.8
+    "reason": "Vorheizen (46 Min.) für 15:00 [Standard]",
+    "at": "2026-12-20T13:45:28.562Z",
+    "raum": 20
   },
-  "lastRunAt": 1797773438509,
+  "lastRunAt": 1797774328562,
   "heizenFuer": "2026-12-20T14:00:00.000Z",
   "messungen": [
     {
@@ -316,5 +316,5 @@
       "werte": []
     }
   },
-  "deckel": false
+  "deckel": true
 }
