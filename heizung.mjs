@@ -334,7 +334,7 @@ async function meldeNachzuegler(liste) {
     const title = `🥶 Heizkörper wird nicht warm: ${name}`;
     if (Array.isArray(open) && open.some(i => i.title === title)) continue;
     await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['heizkoerper'],
-      body: `**${name}** war zu Terminbeginn ${e.mal}× in Folge deutlich kälter als der Rest des Saals:\n\n${e.werte.map(w => '- ' + w).join('\n')}\n\nBitte prüfen: Wird der Heizkörper warm? Ventil klemmt? Thermostat richtig montiert? Fenster/Tür in der Nähe?\nDanach dieses Issue schliessen.` }) });
+      body: `**${name}** war zu Terminbeginn ${e.mal}× in Folge deutlich kälter als die anderen Heizkörper auf dem gleichen Stockwerk:\n\n${e.werte.map(w => '- ' + w).join('\n')}\n\nBitte prüfen: Wird der Heizkörper warm? Ventil klemmt? Thermostat richtig montiert? Fenster/Tür in der Nähe?\nDanach dieses Issue schliessen.` }) });
     console.log(`⚠️ Nachzügler-Meldung erstellt: ${name}`);
   }
 }
@@ -415,17 +415,22 @@ async function main() {
       // Einzelne Heizkörper, die zu Terminbeginn deutlich kälter sind als der Rest → beobachten
       const nz = state.nachzuegler || {};
       const zuKalt = [];
+      // Vergleich nur innerhalb des gleichen Stockwerks (EG ist immer kühler als 1.OG – Wärme steigt nach oben)
+      const stock = n => (String(n).match(/^\s*(EG|\d+\.?\s*OG|UG)/i)?.[1] || '').toUpperCase().replace(/\s/g, '');
+      const gruppe = {};
+      for (const { d, st } of sts) { const t = tenth(st.temp_current); if (t != null) (gruppe[stock(d.name)] ||= []).push(t); }
       for (const { d, st } of sts) {
         const t = tenth(st.temp_current); if (t == null) continue;
+        const ref = median(gruppe[stock(d.name)]);
         const e = nz[d.name] || { mal: 0, werte: [] };
-        if (t < Math.min(current, started.temp) - 1.5) {
-          e.mal++; e.werte = [...e.werte, `${isoDate(started.start)} ${fmtT(started.start)}: ${t} °C (Median ${current} °C)`].slice(-5);
+        if (gruppe[stock(d.name)].length >= 2 && t < Math.min(ref, started.temp) - 1.5) {
+          e.mal++; e.werte = [...e.werte, `${isoDate(started.start)} ${fmtT(started.start)}: ${t} °C (gleiches Stockwerk ${ref} °C)`].slice(-5);
           zuKalt.push({ name: d.name, t, e });
         } else { e.mal = 0; e.werte = []; }
         nz[d.name] = e;
       }
       state.nachzuegler = nz;
-      for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C bei Median ${current} °C (${e.mal}× in Folge)`);
+      for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C (Saal-Median ${current} °C) (${e.mal}× in Folge)`);
       const melden = zuKalt.filter(x => x.e.mal >= (CFG.nachzueglerMeldenAb ?? 2));
       if (melden.length) { try { await meldeNachzuegler(melden); } catch (err) { console.log('⚠️ Nachzügler-Meldung: ' + err.message); } }
     }
