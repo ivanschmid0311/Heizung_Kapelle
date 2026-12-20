@@ -11,10 +11,10 @@
   "lastSet": {
     "target": 21,
     "reason": "Belegung bis 17:00 [Standard]",
-    "at": "2026-12-20T14:15:45.018Z",
-    "raum": 19.4
+    "at": "2026-12-20T14:38:04.071Z",
+    "raum": 20
   },
-  "lastRunAt": 1797776145018,
+  "lastRunAt": 1797777484071,
   "heizenFuer": "2026-12-20T14:00:00.000Z",
   "messungen": [
     {
@@ -316,5 +316,5 @@
       "werte": []
     }
   },
-  "deckel": false
+  "deckel": true
 }
