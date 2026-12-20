@@ -379,7 +379,11 @@ async function main() {
     try { st = { ...st, ...statusMap((await ally(dToken, `/devices/${d.id}/status`)).result) }; } catch { /* Liste genügt */ }
     sts.push({ d, st });
   }
-  const current = median(sts.map(x => tenth(x.st.temp_current)));
+  // Massgebend ist das EG (dort sitzen die Leute); das 1.OG ist wegen aufsteigender Wärme immer wärmer.
+  const istEG = n => /^\s*EG\b/i.test(String(n));
+  const egWerte = sts.filter(x => istEG(x.d.name)).map(x => tenth(x.st.temp_current)).filter(v => v != null);
+  const alleMedian = median(sts.map(x => tenth(x.st.temp_current)));
+  const current = (CFG.massgebend ?? 'EG') === 'EG' && egWerte.length ? median(egWerte) : alleMedian;
   const state = loadState();
   await loadOutside();
   console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
@@ -439,7 +443,7 @@ async function main() {
 
   console.log('\n── Thermostate ──');
   for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
-  console.log(`  → Raumtemperatur (Median): ${current ?? '?'} °C`);
+  console.log(`  → Raumtemperatur massgebend (EG): ${current ?? '?'} °C | alle 6: ${alleMedian ?? '?'} °C`);
 
   if (MODE === 'test') {
     console.log('\n── Saal-Termine ab heute ──');
@@ -475,7 +479,9 @@ async function main() {
 
   // ── RUN: setzen (nur wo nötig, schont die Batterien) ──
   let changed = 0, errors = 0;
+  const egZuschlag = Number(CFG.egZuschlag ?? 0.5);   // EG während Belegung etwas wärmer stellen
   for (const { d, st } of sts) {
+    const want = target > CFG.absenkung && istEG(d.name) ? Math.round((target + egZuschlag) * 10) : Math.round(target * 10);
     const isManual = st.mode === 'manual';
     const cur = isManual ? st.manual_mode_fast : st.temp_set;
     if (isManual && cur === want) continue;
@@ -488,7 +494,7 @@ async function main() {
       changed++;
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
-  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
+  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C (EG +${egZuschlag}) gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
   if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
   state.lastRunAt = now.getTime();
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
