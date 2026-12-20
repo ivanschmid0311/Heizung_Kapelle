@@ -426,7 +426,7 @@ async function main() {
       }
       state.nachzuegler = nz;
       for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C bei Median ${current} °C (${e.mal}× in Folge)`);
-      const melden = zuKalt.filter(x => x.e.mal >= (CFG.nachzueglerMeldenAb ?? 3));
+      const melden = zuKalt.filter(x => x.e.mal >= (CFG.nachzueglerMeldenAb ?? 2));
       if (melden.length) { try { await meldeNachzuegler(melden); } catch (err) { console.log('⚠️ Nachzügler-Meldung: ' + err.message); } }
     }
   }
