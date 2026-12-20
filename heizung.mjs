@@ -480,8 +480,17 @@ async function main() {
   // ── RUN: setzen (nur wo nötig, schont die Batterien) ──
   let changed = 0, errors = 0;
   const egZuschlag = Number(CFG.egZuschlag ?? 0.5);   // EG während Belegung etwas wärmer stellen
+  // Obergrenze: Wird es zu warm (viele Leute, Restwärme), Heizkörper ganz zudrehen, bis es wieder abkühlt.
+  const maxTemp = Number(CFG.maxTemp ?? 21.5), deckelAus = Number(CFG.deckelAus ?? 21.0), deckelSoll = Number(CFG.deckelSoll ?? 17);
+  const heiss = Math.max(current ?? 0, alleMedian ?? 0);
+  if (target > CFG.absenkung && current != null) {
+    if (!state.deckel && heiss >= maxTemp) state.deckel = true;
+    else if (state.deckel && heiss <= deckelAus) state.deckel = false;
+  } else state.deckel = false;
+  if (state.deckel) console.log(`🧊 Obergrenze: Raum ${heiss} °C ≥ ${maxTemp} °C → Heizkörper auf ${deckelSoll} °C, bis wieder ${deckelAus} °C`);
   for (const { d, st } of sts) {
-    const want = target > CFG.absenkung && istEG(d.name) ? Math.round((target + egZuschlag) * 10) : Math.round(target * 10);
+    const want = state.deckel ? Math.round(deckelSoll * 10)
+      : target > CFG.absenkung && istEG(d.name) ? Math.round(Math.min(maxTemp, target + egZuschlag) * 10) : Math.round(Math.min(maxTemp, target) * 10);
     const isManual = st.mode === 'manual';
     const cur = isManual ? st.manual_mode_fast : st.temp_set;
     if (isManual && cur === want) continue;
@@ -494,7 +503,7 @@ async function main() {
       changed++;
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
-  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${target} °C (EG +${egZuschlag}) gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
+  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${state.deckel ? deckelSoll + ' °C (Obergrenze)' : target + ' °C (EG +' + egZuschlag + ')'} gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
   if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
   state.lastRunAt = now.getTime();
   writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
