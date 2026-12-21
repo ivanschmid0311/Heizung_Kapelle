@@ -8,7 +8,7 @@
     "at": "2026-12-20T15:45:29.342Z",
     "raum": 19
   },
-  "lastRunAt": 1797838239154,
+  "lastRunAt": 1797839128813,
   "heizenFuer": null,
   "messungen": [
     {
@@ -283,7 +283,7 @@
       "ist": 19.5
     }
   ],
-  "lastListe": "2026-12-14",
+  "lastListe": "2026-12-21",
   "nachzuegler": {
     "1.OG Hinten": {
       "mal": 0,
