@@ -14,6 +14,15 @@ Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) 
 | alle anderen Saal-Termine | 21 °C |
 | ohne Termin | 15 °C |
 
+## Räume
+
+| Raum im Belegungsplan | Heizkörper in der Ally-App |
+|---|---|
+| Saal («Kapelle») | alle ausser «Gemeinschaft …» |
+| Gemeinschaftsraum | alle mit «Gemeinschaft» im Namen |
+
+Jeder Raum hat eigene Termine und einen eigenen Lernstand. Der Gemeinschaftsraum heizt bei Belegung auf 21 °C, sonst 15 °C; eine Temperatur im Termin («18 Grad») geht auch dort. Die Stichwort- und Wochentagsregeln und `HEIZUNG_REGELN` gelten nur für die Kapelle.
+
 ## Lernen
 
 - **Aufheizgeschwindigkeit:** Jede Aufheizphase wird gemessen (°C pro Stunde) und zusammen mit der **Aussentemperatur Bern** (Open-Meteo) gespeichert (`state.json` → `messungen`). Ab 3 Messungen rechnet das Skript damit; ab 4 Messungen mit genug Unterschied draussen ermittelt es, wie stark Kälte das Aufheizen bremst.

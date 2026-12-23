@@ -1,4 +1,4 @@
-// Heizung Kapelle – steuert das Danfoss-Ally-Thermostat im Saal ("Kapelle")
+// Heizung Brunnmatt – steuert die Danfoss-Ally-Thermostate im Saal ("Kapelle") und im Gemeinschaftsraum
 // anhand der Termine im Belegungsplan Brunnmattstrasse 50.
 //
 // Modi (Umgebungsvariable MODE):
@@ -47,11 +47,21 @@ const DEFAULTS = {
     { wochentag: 0, beginn: '15:00', warmBis: '17:00' },  // Koreaner im Saal So 15:00–17:30: Heizung nur bis 17:00 (Restwärme)
   ],
 };
-let CFG = { ...DEFAULTS };
+let CFG = { ...DEFAULTS };   // Einstellungen des Raums, der gerade bearbeitet wird
 if (process.env.HEIZUNG_REGELN) {
   try { CFG = { ...CFG, ...JSON.parse(process.env.HEIZUNG_REGELN) }; }
   catch (e) { console.log('⚠️ HEIZUNG_REGELN ist kein gültiges JSON – Standardwerte werden verwendet.'); }
 }
+
+// ── Räume ────────────────────────────────────────────────────────
+// Jeder Raum hat eigene Termine, eigene Heizkörper und einen eigenen Lernstand.
+// HEIZUNG_REGELN gilt nur für die Kapelle.
+const istGemeinschaft = n => /gemeinschaft/i.test(String(n));
+const RAEUME = [
+  { name: 'Kapelle', key: null, geraet: n => !istGemeinschaft(n), cfg: CFG },   // Lernstand direkt in state.json
+  { name: 'Gemeinschaftsraum', key: 'gemeinschaftsraum', geraet: istGemeinschaft, // Lernstand in state.json → raeume.gemeinschaftsraum
+    cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], warmAb: [], warmBis: [], tempNachTag: [] } },
+];
 
 // ── Firebase (Belegungsplan) ─────────────────────────────────────
 const FB_API_KEY = 'AIzaSyAMn_FOZbcCyX4jptdwsuTkivDW_bw4T5o'; // öffentlicher Web-Key aus der Belegungs-App
@@ -131,8 +141,8 @@ function tempFor(ev) {
   return { temp: CFG.standard, label: 'Standard', frueher: CFG.frueherAbsenkenMin };
 }
 
-// Alle Saal-Belegungen von gestern bis in 8 Tagen als konkrete Zeitfenster
-function saalSlots(events, now) {
+// Alle Belegungen des aktuellen Raums (CFG.raum) von gestern bis in 8 Tagen als konkrete Zeitfenster
+function raumSlots(events, now) {
   const slots = [];
   for (let i = -1; i <= 8; i++) {
     const day = new Date(now); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + i);
@@ -204,12 +214,12 @@ async function ally(token, path, opts = {}) {
 const statusMap = list => Object.fromEntries((list || []).map(s => [s.code, s.value]));
 
 async function findThermostats(token) {
-  const res = await ally(token, '/devices');
-  const devices = res.result || [];
+  const devices = (await ally(token, '/devices')).result || [];
+  return { devices, thermos: devices.filter(d => /thermostat/i.test(d.device_type || '')) };
+}
+function thermosFuer(raum, thermos) {
   const names = (CFG.geraete || []).map(n => String(n).toLowerCase());
-  const thermos = devices.filter(d => /thermostat/i.test(d.device_type || '') &&
-    (names.length === 0 || names.some(n => String(d.name || '').toLowerCase() === n)));
-  return { devices, thermos };
+  return thermos.filter(d => names.length ? names.includes(String(d.name || '').toLowerCase()) : raum.geraet(d.name));
 }
 const median = a => { const b = a.filter(x => x != null).sort((x, y) => x - y); if (!b.length) return null; const m = Math.floor(b.length / 2); return Math.round((b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) * 10) / 10; };
 
@@ -341,12 +351,11 @@ async function meldeNachzuegler(liste) {
 
 async function main() {
   const now = new Date();
-  console.log(`Heizung Kapelle – Modus: ${MODE.toUpperCase()} – ${now.toLocaleString('de-CH')}`);
+  console.log(`Heizung Brunnmatt – Modus: ${MODE.toUpperCase()} – ${now.toLocaleString('de-CH')}`);
 
   // 1) Belegung
   const fbToken = await firebaseLogin();
   const events = await loadEvents(fbToken);
-  const slots = saalSlots(events, now);
 
   // Wochenliste: montags ab 8:45 einmal per E-Mail (oder sofort mit MODE=liste)
   if (MODE === 'liste' || MODE === 'run') {
@@ -363,14 +372,33 @@ async function main() {
     }
     if (MODE === 'liste') return;
   }
-  console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge, ${slots.length} Saal-Termine (gestern bis +8 Tage)`);
+  console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge`);
+  if (MODE === 'test') console.log('  Räume im Plan: ' + [...new Set(events.flatMap(e => String(e.room || '').split(',').map(s => s.trim())).filter(Boolean))].join(' | '));
 
   // 2) Danfoss
   const dToken = await danfossToken();
   const { devices, thermos } = await findThermostats(dToken);
-  console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e) für die Kapelle`);
+  console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e)`);
   if (MODE === 'test') console.log('\n── Batterien ──');
   try { await batteryCheck(devices); } catch (e) { console.log('⚠️ Batterieprüfung: ' + e.message); }
+  if (!thermos.length) throw new Error('Keine Thermostate gefunden.');
+  await loadOutside();
+  console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
+
+  // 3) Räume einzeln steuern – ein Fehler in einem Raum hält den anderen nicht auf
+  let fehler = 0;
+  for (const raum of RAEUME) {
+    CFG = raum.cfg;
+    console.log(`\n════ ${raum.name} ════`);
+    try { fehler += await steuereRaum(raum, { now, events, thermos: thermosFuer(raum, thermos), dToken }); }
+    catch (e) { fehler++; console.log(`❌ ${raum.name}: ${e.message}`); }
+  }
+  if (fehler) process.exit(1);
+}
+
+async function steuereRaum(raum, { now, events, thermos, dToken }) {
+  const slots = raumSlots(events, now);
+  console.log(`${slots.length} Termine (gestern bis +8 Tage), ${thermos.length} Heizkörper`);
   if (!thermos.length) throw new Error('Keine Thermostate gefunden.');
 
   const sts = [];
@@ -384,9 +412,8 @@ async function main() {
   const egWerte = sts.filter(x => istEG(x.d.name)).map(x => tenth(x.st.temp_current)).filter(v => v != null);
   const alleMedian = median(sts.map(x => tenth(x.st.temp_current)));
   const current = (CFG.massgebend ?? 'EG') === 'EG' && egWerte.length ? median(egWerte) : alleMedian;
-  const state = loadState();
-  await loadOutside();
-  console.log(`  → Aussentemperatur Bern: ${AUSSEN ?? '?'} °C`);
+  const root = loadState();
+  const state = raum.key ? ((root.raeume ||= {})[raum.key] ||= {}) : root;
   let { target, reason, chosen } = decide(slots, now, state, current);
   // Zusatz von Hand (state.json → "zusatz"), gilt nur während Belegung/Vorheizen:
   //   { "grad": 1.5, "bis": "…" }  → Standardwert + 1,5 °C
@@ -434,7 +461,7 @@ async function main() {
         nz[d.name] = e;
       }
       state.nachzuegler = nz;
-      for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C (Saal-Median ${current} °C) (${e.mal}× in Folge)`);
+      for (const { name, t, e } of zuKalt) console.log(`🥶 Nachzügler: ${name} ${t} °C (Raum-Median ${current} °C) (${e.mal}× in Folge)`);
       const melden = zuKalt.filter(x => x.e.mal >= (CFG.nachzueglerMeldenAb ?? 2));
       if (melden.length) { try { await meldeNachzuegler(melden); } catch (err) { console.log('⚠️ Nachzügler-Meldung: ' + err.message); } }
     }
@@ -443,15 +470,15 @@ async function main() {
 
   console.log('\n── Thermostate ──');
   for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
-  console.log(`  → Raumtemperatur massgebend (EG): ${current ?? '?'} °C | alle 6: ${alleMedian ?? '?'} °C`);
+  console.log(`  → Raumtemperatur massgebend${egWerte.length ? ' (EG)' : ''}: ${current ?? '?'} °C | alle ${sts.length}: ${alleMedian ?? '?'} °C`);
 
   if (MODE === 'test') {
-    console.log('\n── Saal-Termine ab heute ──');
+    console.log('\n── Termine ab heute ──');
     const today = new Date(now); today.setHours(0, 0, 0, 0);
     for (const s of slots.filter(s => s.end >= today)) console.log(`  ${fmtD(s.start)} ${fmtT(s.start)}–${fmtT(s.end)} → ${s.temp} °C [${s.label}] «${s.titel}» (${s.id})${s.frueher ? ` · Absenkung ${s.frueher} Min. vor Ende` : ''}`);
     console.log(`\n── Entscheidung jetzt ──\n  Würde setzen: ${target} °C (${reason})`);
     console.log('\nTESTMODUS: Es wurde nichts verändert.');
-    return;
+    return 0;
   }
 
   // ── RUN: lernen ──
@@ -503,11 +530,11 @@ async function main() {
       changed++;
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
-  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${state.deckel ? deckelSoll + ' °C (Obergrenze)' : target + ' °C (EG +' + egZuschlag + ')'} gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
+  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${state.deckel ? deckelSoll + ' °C (Obergrenze)' : target + ' °C' + (egWerte.length ? ' (EG +' + egZuschlag + ')' : '')} gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
   if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
   state.lastRunAt = now.getTime();
-  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
-  if (errors) process.exit(1);
+  writeFileSync(STATE_FILE, JSON.stringify(root, null, 2) + '\n');
+  return errors;
 }
 
 main().catch(e => { console.error('❌ ' + e.message); process.exit(1); });

@@ -45,7 +45,7 @@ jobs:
           LISTE_EMPFAENGER: ${{ vars.LISTE_EMPFAENGER || 'ivan.schmid@me.com' }}
         run: node heizung.mjs
       - name: Gelerntes speichern
-        if: ${{ (github.event.inputs.mode || 'run') == 'run' }}
+        if: ${{ !cancelled() && (github.event.inputs.mode || 'run') == 'run' }}
         run: |
           if [ -n "$(git status --porcelain state.json)" ]; then
             git config user.name "heizung-bot"
