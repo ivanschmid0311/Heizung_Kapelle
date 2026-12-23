@@ -10,11 +10,11 @@
   },
   "lastSet": {
     "target": 22,
-    "reason": "Vorheizen (67 Min.) für 19:30 [Standard · Miabend 22 °C]",
-    "at": "2026-12-23T17:45:27.366Z",
-    "raum": 20.3
+    "reason": "Vorheizen (73 Min.) für 19:30 [Standard · Miabend 22 °C]",
+    "at": "2026-12-23T18:15:31.278Z",
+    "raum": 19.9
   },
-  "lastRunAt": 1798048850272,
+  "lastRunAt": 1798049731278,
   "heizenFuer": "2026-12-23T18:30:00.000Z",
   "messungen": [
     {
@@ -316,13 +316,13 @@
       "werte": []
     }
   },
-  "deckel": true,
+  "deckel": false,
   "raeume": {
     "gemeinschaftsraum": {
       "heizenFuer": null,
       "phase": null,
       "deckel": false,
-      "lastRunAt": 1798048850272,
+      "lastRunAt": 1798049731278,
       "lastSet": {
         "target": 18,
         "reason": "keine Belegung",
