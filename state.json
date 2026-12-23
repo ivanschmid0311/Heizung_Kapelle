@@ -14,7 +14,7 @@
     "at": "2026-12-23T18:15:31.278Z",
     "raum": 19.9
   },
-  "lastRunAt": 1798050637688,
+  "lastRunAt": 1798051527856,
   "heizenFuer": "2026-12-23T18:30:00.000Z",
   "messungen": [
     {
@@ -322,7 +322,7 @@
       "heizenFuer": null,
       "phase": null,
       "deckel": false,
-      "lastRunAt": 1798050637688,
+      "lastRunAt": 1798051527856,
       "lastSet": {
         "target": 18,
         "reason": "keine Belegung",
