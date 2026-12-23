@@ -1,21 +1,15 @@
 {
   "rate": 4.82,
   "samples": 21,
-  "phase": {
-    "target": 22,
-    "startTemp": 14.2,
-    "startTime": 1798041648951,
-    "done": false,
-    "aussen": 4.1
-  },
+  "phase": null,
   "lastSet": {
-    "target": 22,
-    "reason": "Belegung bis 21:00 [Standard · Miabend 22 °C]",
-    "at": "2026-12-23T19:30:37.561Z",
-    "raum": 19.8
+    "target": 15,
+    "reason": "keine Belegung",
+    "at": "2026-12-23T19:45:27.950Z",
+    "raum": 20
   },
-  "lastRunAt": 1798054237561,
-  "heizenFuer": "2026-12-23T18:30:00.000Z",
+  "lastRunAt": 1798055127950,
+  "heizenFuer": null,
   "messungen": [
     {
       "datum": "2026-12-02",
@@ -322,7 +316,7 @@
       "heizenFuer": null,
       "phase": null,
       "deckel": false,
-      "lastRunAt": 1798054237561,
+      "lastRunAt": 1798055127950,
       "lastSet": {
         "target": 18,
         "reason": "keine Belegung",
