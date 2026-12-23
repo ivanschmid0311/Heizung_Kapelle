@@ -60,7 +60,18 @@ const istGemeinschaft = n => /gemeinschaft/i.test(String(n));
 const RAEUME = [
   { name: 'Kapelle', key: null, geraet: n => !istGemeinschaft(n), cfg: CFG },   // Lernstand direkt in state.json
   { name: 'Gemeinschaftsraum', key: 'gemeinschaftsraum', geraet: istGemeinschaft, // Lernstand in state.json → raeume.gemeinschaftsraum
-    cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], warmAb: [], warmBis: [], tempNachTag: [] } },
+    cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], tempNachTag: [],
+      absenkung: 18.0,                  // Grundtemperatur ohne Belegung
+      warmAb: [
+        { datum: '2026-12-24', titel: 'Stalder', warmAb: '14:00' },                 // Weihnachtsfest Stalder: Termin ab 6:00, warm ab 14:00
+        { wochentag: 0, beginn: '09:00', titel: 'Immanuel', warmAb: '10:30' },
+      ],
+      warmBis: [
+        { wochentag: 0, beginn: '09:00', titel: 'Immanuel', warmBis: '12:30', exakt: true },
+        { wochentag: 0, beginn: '14:30', titel: 'Koreaner', warmBis: '17:00', exakt: true },
+      ],
+      durchheizen: [{ wochentag: 0, maxLueckeMin: 120 }],   // Sonntag: Pause zwischen zwei Anlässen warm lassen
+    } },
 ];
 
 // ── Firebase (Belegungsplan) ─────────────────────────────────────
@@ -141,6 +152,11 @@ function tempFor(ev) {
   return { temp: CFG.standard, label: 'Standard', frueher: CFG.frueherAbsenkenMin };
 }
 
+// Passt eine warmAb-/warmBis-Regel? Alle angegebenen Felder müssen stimmen (datum, wochentag, beginn, titel).
+const regelPasst = (x, ev, day, beginn) =>
+  (x.datum == null || x.datum === isoDate(day)) && (x.wochentag == null || x.wochentag === day.getDay()) &&
+  (x.beginn == null || x.beginn === beginn) && (x.titel == null || String(ev.title || '').toLowerCase().includes(x.titel.toLowerCase()));
+
 // Alle Belegungen des aktuellen Raums (CFG.raum) von gestern bis in 8 Tagen als konkrete Zeitfenster
 function raumSlots(events, now) {
   const slots = [];
@@ -153,19 +169,27 @@ function raumSlots(events, now) {
       const t = dayTimes(ev, isoDate(day));
       const [sh, sm] = t.start.split(':').map(Number), [eh, em] = t.end.split(':').map(Number);
       const start = new Date(day); start.setHours(sh, sm, 0, 0);
-      const w = (CFG.warmAb || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
+      const w = (CFG.warmAb || []).find(x => regelPasst(x, ev, day, t.start));
       if (w) { const [wh, wm] = w.warmAb.split(':').map(Number); start.setHours(wh, wm, 0, 0); }
       const end = new Date(day); end.setHours(eh, em, 0, 0);
-      const wb = (CFG.warmBis || []).find(x => x.wochentag === day.getDay() && x.beginn === t.start);
+      const wb = (CFG.warmBis || []).find(x => regelPasst(x, ev, day, t.start));
       if (wb) { const [bh, bm] = wb.warmBis.split(':').map(Number); end.setHours(bh, bm, 0, 0); }
       if (end <= start) end.setDate(end.getDate() + 1);
       const tf = tempFor(ev);
+      if (wb?.exakt) tf.frueher = 0;   // genau bis zur angegebenen Zeit
       const tt = (CFG.tempNachTag || []).find(x => x.wochentag === day.getDay() && sh >= (x.abStunde ?? 0));
       if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
       slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tf });
     }
   }
-  return slots.sort((a, b) => a.start - b.start);
+  slots.sort((a, b) => a.start - b.start);
+  // Kurze Pausen zwischen zwei Anlässen durchheizen
+  for (let i = 0; i + 1 < slots.length; i++) {
+    const a = slots[i], b = slots[i + 1], luecke = (b.start - a.end) / 60000;
+    const d = (CFG.durchheizen || []).find(x => x.wochentag === a.start.getDay());
+    if (d && isoDate(a.start) === isoDate(b.start) && luecke >= 0 && luecke <= d.maxLueckeMin) { a.end = new Date(b.start); a.frueher = 0; }
+  }
+  return slots;
 }
 
 // ── Danfoss Ally ─────────────────────────────────────────────────
