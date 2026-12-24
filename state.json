@@ -1,6 +1,6 @@
 {
-  "rate": 3.75,
-  "samples": 22,
+  "rate": 4.83,
+  "samples": 21,
   "phase": {
     "target": 21,
     "startTemp": 19.6,
@@ -164,17 +164,10 @@
       "aussen": 3.2,
       "von": 15.2,
       "bis": 21.8
-    },
-    {
-      "datum": "2026-12-24",
-      "rate": 1.24,
-      "aussen": 8.2,
-      "von": 19.6,
-      "bis": 20.7
     }
   ],
   "kontrolliert": "2026-12-24T15:30:00.000Z",
-  "extraPuffer": 5,
+  "extraPuffer": 10,
   "kontrollen": [
     {
       "termin": "18:00",

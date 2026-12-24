@@ -509,7 +509,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
         // (über 120 Min. = Raum war noch vom vorigen Anlass warm → nichts daraus lernen)
         // Ziel wurde vor Beginn schon erreicht → nie früher starten; war es deutlich zu früh warm, nächstes Mal später
         const frueh = (started.start.getTime() - state.phase.doneAt) / 60000;
-        if (frueh > 25 && frueh <= 120) state.extraPuffer = Math.max(-40, old - (frueh > 45 ? 10 : 5));
+        if (frueh > 25 && frueh <= 120 && diff >= -0.7) state.extraPuffer = Math.max(-40, old - (frueh > 45 ? 10 : 5));
         console.log(`ℹ️ Ziel war ${Math.round(frueh)} Min. vor Beginn erreicht.`);
       }
       else if (diff < -0.5) state.extraPuffer = Math.min(40, old + 10);       // zu kalt → nächstes Mal früher
@@ -576,7 +576,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       // Nur lernen, wenn der vorige Lauf kurz zuvor war – sonst wissen wir nicht, WANN das Ziel erreicht wurde
       const gapMin = state.lastRunAt ? (now.getTime() - state.lastRunAt) / 60000 : 999;
       if (gapMin > 25) console.log(`ℹ️ Ziel erreicht, aber letzter Lauf vor ${Math.round(gapMin)} Min. – keine Messung.`);
-      else if (hours > 0.25 && delta >= 1) {
+      else if (hours > 0.25 && delta >= 2) {   // kleine Anstiege nahe am Ziel sind viel langsamer und verfälschen das Lernen
         const r = delta / hours;
         state.rate = state.rate ? +(0.7 * state.rate + 0.3 * r).toFixed(2) : +r.toFixed(2);
         state.samples = (state.samples || 0) + 1;
