@@ -61,6 +61,7 @@ const RAEUME = [
   { name: 'Kapelle', key: null, geraet: n => !istGemeinschaft(n), cfg: CFG },   // Lernstand direkt in state.json
   { name: 'Gemeinschaftsraum', key: 'gemeinschaftsraum', geraet: istGemeinschaft, // Lernstand in state.json → raeume.gemeinschaftsraum
     cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], tempNachTag: [],
+      vorheizenStartMin: 80,            // heizt schneller als die Kapelle (24.12.2026: 16,1 → 20,8 °C in 45 Min.)
       absenkung: 15.0,                  // Nacht: Grundtemperatur ohne Belegung
       tagTemp: { von: '07:00', bis: '19:00', temp: 19.0 },   // Tag: Grundtemperatur ohne Belegung (täglich)
       warmAb: [
@@ -189,6 +190,7 @@ function raumSlots(events, now) {
       if (wb?.exakt) tf.frueher = 0;   // genau bis zur angegebenen Zeit
       const tt = (CFG.tempNachTag || []).find(x => x.wochentag === day.getDay() && sh >= (x.abStunde ?? 0));
       if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
+      tf.temp = Math.min(tf.temp, Number(CFG.maxTemp ?? 21.5));   // nie über die Obergrenze planen (sonst gilt der Termin immer als «zu kalt»)
       slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tf });
     }
   }
@@ -383,6 +385,16 @@ async function meldeNachzuegler(liste) {
   }
 }
 
+async function alarm(title, body) {
+  console.log(`🚨 ${title} – ${body}`);
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GITHUB_TOKEN;
+  if (!repo || !token) return;
+  const gh = (path, opts = {}) => fetch('https://api.github.com/repos/' + repo + path, { ...opts, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } }).then(r => r.json());
+  const open = await gh('/issues?state=open&labels=alarm&per_page=100');
+  if (Array.isArray(open) && open.some(i => i.title === title)) return;
+  await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['alarm'], body: body + '\n\nDanach dieses Issue schliessen.' }) });
+}
+
 async function main() {
   const now = new Date();
   console.log(`Heizung Brunnmatt – Modus: ${MODE.toUpperCase()} – ${now.toLocaleString('de-CH')}`);
@@ -473,7 +485,16 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       state.kontrolliert = started.start.toISOString();
       const diff = +(current - started.temp).toFixed(1);
       const old = state.extraPuffer || 0;
-      if (diff < -0.5) state.extraPuffer = Math.min(60, old + 10);       // zu kalt → nächstes Mal früher
+      const vorgeheizt = state.phase && started.start.getTime() - state.phase.startTime >= 30 * 60000;
+      if (!vorgeheizt) console.log('ℹ️ Kurzfristiger Termin ohne Vorheizen – Puffer bleibt unverändert.');
+      else if (state.phase.done && state.phase.doneAt) {
+        // (über 120 Min. = Raum war noch vom vorigen Anlass warm → nichts daraus lernen)
+        // Ziel wurde vor Beginn schon erreicht → nie früher starten; war es deutlich zu früh warm, nächstes Mal später
+        const frueh = (started.start.getTime() - state.phase.doneAt) / 60000;
+        if (frueh > 25 && frueh <= 120) state.extraPuffer = Math.max(-40, old - (frueh > 45 ? 10 : 5));
+        console.log(`ℹ️ Ziel war ${Math.round(frueh)} Min. vor Beginn erreicht.`);
+      }
+      else if (diff < -0.5) state.extraPuffer = Math.min(40, old + 10);       // zu kalt → nächstes Mal früher
       else if (diff > -0.2) state.extraPuffer = Math.max(-15, old - 5);  // warm genug → nächstes Mal etwas später
       state.kontrollen = [...(state.kontrollen || []), { termin: fmtT(started.start), datum: isoDate(started.start), soll: started.temp, ist: current }].slice(-20);
       console.log(`🎯 Kontrolle Terminbeginn ${fmtT(started.start)}: ${current} °C bei Soll ${started.temp} °C → Zusatzpuffer ${old} → ${state.extraPuffer ?? old} Min.`);
@@ -515,6 +536,18 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
     return 0;
   }
 
+  // Alarm (GitHub-Issue → E-Mail), wenn trotz Heizen nichts passiert oder Thermostate länger offline sind
+  try {
+    const off = sts.filter(x => !x.d.online).length;
+    state.offlineLaeufe = off ? (state.offlineLaeufe || 0) + 1 : 0;
+    if (state.offlineLaeufe === 4) await alarm(`📡 Thermostate offline: ${raum.name}`, `${off} von ${sts.length} Thermostaten sind seit rund 1 Stunde offline. Bitte Danfoss-Gateway und Internet prüfen.`);
+    const ph = state.phase;
+    if (ph && !ph.done && !ph.alarm && ph.target - ph.startTemp >= 3 && target > CFG.absenkung && now - ph.startTime >= 60 * 60000 && current != null && current - ph.startTemp < 1.5) {
+      ph.alarm = true;
+      await alarm(`🥶 ${raum.name} wird nicht warm`, `Seit ${Math.round((now - ph.startTime) / 60000)} Minuten wird geheizt, aber es wurde nur ${(current - ph.startTemp).toFixed(1)} °C wärmer (jetzt ${current} °C, Ziel ${target} °C). Bitte Heizkessel, Pumpe und Fenster prüfen.`);
+    }
+  } catch (e) { console.log('⚠️ Alarm: ' + e.message); }
+
   // ── RUN: lernen ──
   if (current != null) {
     if (target > CFG.absenkung && (!state.phase || state.phase.target !== target)) {
@@ -533,7 +566,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
         state.messungen = [...(state.messungen || []), { datum: isoDate(now), rate: +r.toFixed(2), aussen, von: state.phase.startTemp, bis: current }].slice(-30);
         console.log(`📈 Gelernt: ${r.toFixed(2)} °C/h bei ${aussen ?? '?'} °C aussen (${state.samples} Messungen)`);
       }
-      state.phase.done = true;
+      state.phase.done = true; state.phase.doneAt = now.getTime();
     }
     if (target <= CFG.absenkung) state.phase = null;
   }
@@ -542,7 +575,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   let changed = 0, errors = 0;
   const egZuschlag = Number(CFG.egZuschlag ?? 0.5);   // EG während Belegung etwas wärmer stellen
   // Obergrenze: Wird es zu warm (viele Leute, Restwärme), Heizkörper ganz zudrehen, bis es wieder abkühlt.
-  const maxTemp = Number(CFG.maxTemp ?? 21.5), deckelAus = Number(CFG.deckelAus ?? 21.0), deckelSoll = Number(CFG.deckelSoll ?? 17);
+  const maxTemp = Number(CFG.maxTemp ?? 21.5), deckelAus = Number(CFG.deckelAus ?? 21.2), deckelSoll = Number(CFG.deckelSoll ?? 17);
   // Pro Stockwerk einzeln: Das 1.OG ist viel schneller warm und darf das kühlere EG nicht mit abschalten (Mi 23.12.2026: EG nur 19,9 °C).
   const stockVon = n => (String(n).match(/^\s*(EG|\d+\.?\s*OG|UG)/i)?.[1] || 'Raum').toUpperCase().replace(/\s/g, '');
   const alt = state.deckel && typeof state.deckel === 'object' ? state.deckel : {};
@@ -556,12 +589,26 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   // Energie sparen: Beim Vorheizen startet zuerst nur das EG (braucht ca. 2 Std.), das 1.OG erst 60 Min. vor dem Termin.
   const ogVorlaufMin = Number(CFG.ogVorlaufMin ?? 60);
   const laeuft = slots.some(x => now >= x.start && now < x.end);
+  // Thermostate drosseln schon ab ca. 2 °C unter dem Sollwert → die letzten Grade dauern sehr lange.
+  // Darum beim Aufheizen Ventile mit höherem Sollwert (Schub) offen halten, bis das Ziel fast erreicht ist.
+  const schubSoll = Number(CFG.schubSoll ?? 24);
+  // Ein: mehr als 1,2 °C unter Ziel. Aus: Ziel erreicht (−0,3 °C). Dazwischen bleibt es, wie es ist (schont Batterien).
+  const schubAlt = state.schub || {}, schub = {};
+  for (const stock of Object.keys(deckel)) {
+    const t = median(sts.filter(x => stockVon(x.d.name) === stock).map(x => tenth(x.st.temp_current)));
+    schub[stock] = target > CFG.absenkung && t != null && (schubAlt[stock] ? t < target - 0.3 : t < target - 1.2);
+  }
+  state.schub = schub;
+  const ogAbschlag = Number(CFG.ogAbschlag ?? 1.5);   // 1.OG der Kapelle wird immer 1,5–3 °C wärmer als eingestellt
   const ogWartet = egWerte.length > 0 && target > CFG.absenkung && !!chosen && !laeuft && chosen.start - now > ogVorlaufMin * 60000;
   if (ogWartet) console.log(`⏳ Obergeschoss wartet noch (startet ${ogVorlaufMin} Min. vor ${fmtT(chosen.start)}), nur das EG heizt vor`);
   for (const { d, st } of sts) {
     const want = ogWartet && !istEG(d.name) ? Math.round(CFG.absenkung * 10)
       : deckel[stockVon(d.name)] ? Math.round(deckelSoll * 10)
-      : target > CFG.absenkung && istEG(d.name) ? Math.round(Math.min(maxTemp, target + egZuschlag) * 10) : Math.round(Math.min(maxTemp, target) * 10);
+      : target <= CFG.absenkung ? Math.round(target * 10)
+      : egWerte.length && !istEG(d.name) ? Math.round((target - ogAbschlag) * 10)
+      : schub[stockVon(d.name)] && tenth(st.temp_current) < maxTemp ? Math.round(schubSoll * 10)
+      : Math.round(Math.min(maxTemp, target + (istEG(d.name) ? egZuschlag : 0)) * 10);
     const isManual = st.mode === 'manual';
     const cur = isManual ? st.manual_mode_fast : st.temp_set;
     if (isManual && cur === want) continue;

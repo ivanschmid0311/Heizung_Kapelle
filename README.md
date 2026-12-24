@@ -59,3 +59,11 @@ Jeder Raum hat eigene Termine und einen eigenen Lernstand. Der Gemeinschaftsraum
 - **Automatisch:** läuft alle 15 Minuten (Zeitplan in `.github/workflows/heizung.yml`). Stoppen: Actions → «Heizung Kapelle» → «…» → *Disable workflow*.
 
 In der Ally-App darf für die Kapelle kein eigener Zeitplan aktiv sein, sonst überschreiben sich App und Skript gegenseitig.
+
+## Regelung seit 24.12.2026
+
+- **Kapelle:** Das EG heizt zuerst (ca. 2 Std. vorher), das 1.OG erst 60 Min. vor dem Termin und 1,5 °C tiefer eingestellt (es wird immer wärmer als eingestellt).
+- **Schub:** Liegt ein Stockwerk mehr als 1,2 °C unter dem Ziel, stehen die Thermostate auf 24 °C, damit die Ventile ganz offen bleiben. Kurz vor dem Ziel geht es auf den normalen Wert zurück.
+- **Obergrenze 21,5 °C** gilt pro Stockwerk. Termine mit 22 °C werden auf 21,5 °C begrenzt.
+- **Lernen:** Wurde das Ziel vor Beginn erreicht, startet es nächstes Mal nie früher. Kurzfristige Termine ohne Vorheizen zählen nicht.
+- **Alarm per GitHub-Issue (E-Mail):** Raum wird trotz 1 Std. Heizen nicht warm, oder Thermostate sind rund 1 Std. offline.
