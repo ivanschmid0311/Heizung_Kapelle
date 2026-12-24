@@ -73,7 +73,8 @@ const RAEUME = [
         { wochentag: 0, beginn: '14:30', titel: 'Koreaner', warmBis: '17:00', exakt: true },
       ],
       // Ganztägig gebucht, aber niemand schläft dort: nachts absenken. Vorheizen ab ca. 6:00, um 7:00 warm.
-      nachtruhe: [{ titel: 'Holländer', ab: '23:00', warm: '07:00', temp: 17 }],
+      nachtruhe: [{ datum: '2026-12-31', titel: 'Holländer', ab: '24:00', warm: '07:00', temp: 17 },   // Silvester: bis Mitternacht warm
+        { titel: 'Holländer', ab: '23:00', warm: '07:00', temp: 17 }],
       durchheizen: [{ wochentag: 0, maxLueckeMin: 120 }],   // Sonntag: Pause zwischen zwei Anlässen warm lassen
     } },
 ];
