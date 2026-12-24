@@ -10,11 +10,11 @@
   },
   "lastSet": {
     "target": 21,
-    "reason": "Vorheizen (71 Min.) für 16:30 [Standard]",
-    "at": "2026-12-24T13:42:55.057Z",
-    "raum": 18.4
+    "reason": "Vorheizen (60 Min.) für 16:30 [Standard]",
+    "at": "2026-12-24T13:51:46.572Z",
+    "raum": 19.1
   },
-  "lastRunAt": 1798119926737,
+  "lastRunAt": 1798120306572,
   "heizenFuer": "2026-12-24T15:30:00.000Z",
   "messungen": [
     {
@@ -333,12 +333,12 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798119926737,
+      "lastRunAt": 1798120306572,
       "lastSet": {
         "target": 21,
-        "reason": "Belegung bis 14:00 [Standard]",
-        "at": "2026-12-24T06:15:26.595Z",
-        "raum": 16.1
+        "reason": "Belegung bis 22:00 [Standard]",
+        "at": "2026-12-24T13:51:46.572Z",
+        "raum": 19.4
       },
       "kontrolliert": "2026-12-24T13:00:00.000Z",
       "extraPuffer": 10,
@@ -380,7 +380,16 @@
           "von": 16.1,
           "bis": 20.8
         }
-      ]
+      ],
+      "offlineLaeufe": 0,
+      "schub": {
+        "2.OG": true
+      }
     }
+  },
+  "offlineLaeufe": 0,
+  "schub": {
+    "1.OG": false,
+    "EG": true
   }
 }
