@@ -543,14 +543,24 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   const egZuschlag = Number(CFG.egZuschlag ?? 0.5);   // EG während Belegung etwas wärmer stellen
   // Obergrenze: Wird es zu warm (viele Leute, Restwärme), Heizkörper ganz zudrehen, bis es wieder abkühlt.
   const maxTemp = Number(CFG.maxTemp ?? 21.5), deckelAus = Number(CFG.deckelAus ?? 21.0), deckelSoll = Number(CFG.deckelSoll ?? 17);
-  const heiss = Math.max(current ?? 0, alleMedian ?? 0);
-  if (target > CFG.absenkung && current != null) {
-    if (!state.deckel && heiss >= maxTemp) state.deckel = true;
-    else if (state.deckel && heiss <= deckelAus) state.deckel = false;
-  } else state.deckel = false;
-  if (state.deckel) console.log(`🧊 Obergrenze: Raum ${heiss} °C ≥ ${maxTemp} °C → Heizkörper auf ${deckelSoll} °C, bis wieder ${deckelAus} °C`);
+  // Pro Stockwerk einzeln: Das 1.OG ist viel schneller warm und darf das kühlere EG nicht mit abschalten (Mi 23.12.2026: EG nur 19,9 °C).
+  const stockVon = n => (String(n).match(/^\s*(EG|\d+\.?\s*OG|UG)/i)?.[1] || 'Raum').toUpperCase().replace(/\s/g, '');
+  const alt = state.deckel && typeof state.deckel === 'object' ? state.deckel : {};
+  const deckel = {};
+  for (const stock of new Set(sts.map(x => stockVon(x.d.name)))) {
+    const heiss = median(sts.filter(x => stockVon(x.d.name) === stock).map(x => tenth(x.st.temp_current)));
+    deckel[stock] = target > CFG.absenkung && heiss != null && (alt[stock] ? heiss > deckelAus : heiss >= maxTemp);
+    if (deckel[stock]) console.log(`🧊 Obergrenze ${stock}: ${heiss} °C → Heizkörper auf ${deckelSoll} °C, bis wieder ${deckelAus} °C`);
+  }
+  state.deckel = deckel;
+  // Energie sparen: Beim Vorheizen startet zuerst nur das EG (braucht ca. 2 Std.), das 1.OG erst 60 Min. vor dem Termin.
+  const ogVorlaufMin = Number(CFG.ogVorlaufMin ?? 60);
+  const laeuft = slots.some(x => now >= x.start && now < x.end);
+  const ogWartet = egWerte.length > 0 && target > CFG.absenkung && !!chosen && !laeuft && chosen.start - now > ogVorlaufMin * 60000;
+  if (ogWartet) console.log(`⏳ Obergeschoss wartet noch (startet ${ogVorlaufMin} Min. vor ${fmtT(chosen.start)}), nur das EG heizt vor`);
   for (const { d, st } of sts) {
-    const want = state.deckel ? Math.round(deckelSoll * 10)
+    const want = ogWartet && !istEG(d.name) ? Math.round(CFG.absenkung * 10)
+      : deckel[stockVon(d.name)] ? Math.round(deckelSoll * 10)
       : target > CFG.absenkung && istEG(d.name) ? Math.round(Math.min(maxTemp, target + egZuschlag) * 10) : Math.round(Math.min(maxTemp, target) * 10);
     const isManual = st.mode === 'manual';
     const cur = isManual ? st.manual_mode_fast : st.temp_set;
@@ -564,7 +574,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       changed++;
     } catch (e) { errors++; console.log(`  ⚠️ ${d.name}: ${e.message}`); }
   }
-  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${state.deckel ? deckelSoll + ' °C (Obergrenze)' : target + ' °C' + (egWerte.length ? ' (EG +' + egZuschlag + ')' : '')} gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
+  console.log(changed ? `\n🔥 ${changed} Thermostat(e) auf ${Object.values(deckel).some(Boolean) ? target + ' °C, zu warmes Stockwerk ' + deckelSoll + ' °C' : target + ' °C' + (egWerte.length ? ' (EG +' + egZuschlag + ')' : '')} gesetzt – ${reason}` : `\n= Alle bereits auf ${target} °C – ${reason}`);
   if (changed) state.lastSet = { target, reason, at: now.toISOString(), raum: current };
   state.lastRunAt = now.getTime();
   writeFileSync(STATE_FILE, JSON.stringify(root, null, 2) + '\n');

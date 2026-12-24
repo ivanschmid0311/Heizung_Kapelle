@@ -166,7 +166,7 @@
     }
   ],
   "kontrolliert": "2026-12-23T18:30:00.000Z",
-  "extraPuffer": 30,
+  "extraPuffer": 10,
   "kontrollen": [
     {
       "termin": "09:00",
