@@ -14,7 +14,7 @@
     "at": "2026-12-24T13:01:07.133Z",
     "raum": 14.5
   },
-  "lastRunAt": 1798117267133,
+  "lastRunAt": 1798118128895,
   "heizenFuer": "2026-12-24T15:30:00.000Z",
   "messungen": [
     {
@@ -328,7 +328,7 @@
         "aussen": 4.3
       },
       "deckel": false,
-      "lastRunAt": 1798117267133,
+      "lastRunAt": 1798118128895,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 14:00 [Standard]",
