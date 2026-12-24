@@ -10,11 +10,11 @@
   },
   "lastSet": {
     "target": 21,
-    "reason": "Vorheizen (153 Min.) für 16:30 [Standard]",
-    "at": "2026-12-24T13:01:07.133Z",
-    "raum": 14.5
+    "reason": "Vorheizen (71 Min.) für 16:30 [Standard]",
+    "at": "2026-12-24T13:42:55.057Z",
+    "raum": 18.4
   },
-  "lastRunAt": 1798119037381,
+  "lastRunAt": 1798119775057,
   "heizenFuer": "2026-12-24T15:30:00.000Z",
   "messungen": [
     {
@@ -316,7 +316,10 @@
       "werte": []
     }
   },
-  "deckel": false,
+  "deckel": {
+    "1.OG": true,
+    "EG": false
+  },
   "raeume": {
     "gemeinschaftsraum": {
       "heizenFuer": "2026-12-24T13:00:00.000Z",
@@ -327,8 +330,10 @@
         "done": true,
         "aussen": 4.3
       },
-      "deckel": false,
-      "lastRunAt": 1798119037381,
+      "deckel": {
+        "2.OG": false
+      },
+      "lastRunAt": 1798119775057,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 14:00 [Standard]",
