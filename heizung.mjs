@@ -195,6 +195,7 @@ function raumSlots(events, now) {
       if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
       tf.temp = Math.min(tf.temp, Number(CFG.maxTemp ?? 21.5));   // nie über die Obergrenze planen (sonst gilt der Termin immer als «zu kalt»)
       const basis = { titel: ev.title || '', id: ev.id };
+      if (AUSFALL.some(x => x.datum === isoDate(day) && x.id === ev.id)) continue;   // fällt aus, nicht heizen
       const nr = (CFG.nachtruhe || []).find(x => regelPasst(x, ev, day, t.start));
       if (nr) {
         const um = hm => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; };
@@ -398,6 +399,9 @@ async function meldeNachzuegler(liste) {
     console.log(`⚠️ Nachzügler-Meldung erstellt: ${name}`);
   }
 }
+
+// Einzelne Termine, die ausfallen, aber noch im Belegungsplan stehen
+const AUSFALL = [{ datum: '2026-12-30', id: 't3' }];   // Immanuel Gemeinde Mi 30.12., 19:30 (Ivan, 24.12.)
 
 async function alarm(title, body) {
   console.log(`🚨 ${title} – ${body}`);
