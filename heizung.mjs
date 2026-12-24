@@ -72,6 +72,8 @@ const RAEUME = [
         { wochentag: 0, beginn: '09:00', titel: 'Immanuel', warmBis: '12:30', exakt: true },
         { wochentag: 0, beginn: '14:30', titel: 'Koreaner', warmBis: '17:00', exakt: true },
       ],
+      // Ganztägig gebucht, aber niemand schläft dort: nachts absenken. Vorheizen ab ca. 6:00, um 7:00 warm.
+      nachtruhe: [{ titel: 'Holländer', ab: '23:00', warm: '07:00', temp: 17 }],
       durchheizen: [{ wochentag: 0, maxLueckeMin: 120 }],   // Sonntag: Pause zwischen zwei Anlässen warm lassen
     } },
 ];
@@ -191,7 +193,18 @@ function raumSlots(events, now) {
       const tt = (CFG.tempNachTag || []).find(x => x.wochentag === day.getDay() && sh >= (x.abStunde ?? 0));
       if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
       tf.temp = Math.min(tf.temp, Number(CFG.maxTemp ?? 21.5));   // nie über die Obergrenze planen (sonst gilt der Termin immer als «zu kalt»)
-      slots.push({ start, end, titel: ev.title || '', id: ev.id, ...tf });
+      const basis = { titel: ev.title || '', id: ev.id };
+      const nr = (CFG.nachtruhe || []).find(x => regelPasst(x, ev, day, t.start));
+      if (nr) {
+        const um = hm => { const [h, m] = hm.split(':').map(Number); const d = new Date(day); d.setHours(h, m, 0, 0); return d; };
+        const warm = um(nr.warm), ab = um(nr.ab), nacht = { ...basis, temp: nr.temp, label: 'Nachtabsenkung', frueher: 0, nacht: true };
+        if (start < warm) slots.push({ start, end: new Date(Math.min(warm, end)), ...nacht });
+        if (end > ab) slots.push({ start: new Date(Math.max(ab, start)), end, ...nacht });
+        const a = new Date(Math.max(start, warm)), b = new Date(Math.min(end, ab));
+        if (b > a) slots.push({ start: a, end: b, ...basis, ...tf, frueher: 0 });
+        continue;
+      }
+      slots.push({ start, end, ...basis, ...tf });
     }
   }
   slots.sort((a, b) => a.start - b.start);
@@ -480,7 +493,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   if (MODE === 'run') state.heizenFuer = chosen ? chosen.start.toISOString() : null;
   // Selbstkontrolle: War es zu Terminbeginn warm genug? Danach Puffer anpassen.
   if (MODE === 'run' && current != null && !z) {  // nicht bei Zusatz von Hand (Soll weicht vom Termin ab)
-    const started = slots.find(x => now >= x.start && now - x.start < 20 * 60000 && x.temp > CFG.absenkung);
+    const started = slots.find(x => !x.nacht && now >= x.start && now - x.start < 20 * 60000 && x.temp > CFG.absenkung);
     if (started && state.kontrolliert !== started.start.toISOString()) {
       state.kontrolliert = started.start.toISOString();
       const diff = +(current - started.temp).toFixed(1);
