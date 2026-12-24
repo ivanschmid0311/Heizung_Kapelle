@@ -433,6 +433,10 @@ async function main() {
     if (MODE === 'liste') return;
   }
   console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge`);
+  if (MODE === 'test') for (const e of events.filter(e => /Saal/.test(e.room || '') && ((e.recurrence || 'none') !== 'none' || (e.endDate || e.date) >= isoDate(new Date(now - 2 * 864e5))))) {
+    const { note, contact, email, phone, ...rest } = e;   // keine Kontaktdaten ins Protokoll
+    console.log('  📄 ' + JSON.stringify(Object.fromEntries(Object.entries(rest).filter(([k]) => /^(id|title|room|date|endDate|start|end|recurrence|exceptions|updated.*|until|deleted|status|cancel.*)$/i.test(k)))) + ' Felder: ' + Object.keys(e).join(','));
+  }
   if (MODE === 'test') console.log('  Räume im Plan: ' + [...new Set(events.flatMap(e => String(e.room || '').split(',').map(s => s.trim())).filter(Boolean))].join(' | '));
 
   // 2) Danfoss
