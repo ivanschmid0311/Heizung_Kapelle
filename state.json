@@ -1,20 +1,14 @@
 {
   "rate": 4.82,
   "samples": 21,
-  "phase": {
-    "target": 21,
-    "startTemp": 14.5,
-    "startTime": 1798117267133,
-    "done": false,
-    "aussen": 9
-  },
+  "phase": null,
   "lastSet": {
-    "target": 21,
-    "reason": "Vorheizen (60 Min.) für 16:30 [Standard]",
-    "at": "2026-12-24T13:51:46.572Z",
-    "raum": 19.1
+    "target": 15,
+    "reason": "Vorheizen (52 Min.) für 16:30 [Standard] · von Hand 15 °C bis 24.12., 17:30",
+    "at": "2026-12-24T14:06:42.623Z",
+    "raum": 19.6
   },
-  "lastRunAt": 1798120847854,
+  "lastRunAt": 1798121202623,
   "heizenFuer": "2026-12-24T15:30:00.000Z",
   "messungen": [
     {
@@ -317,7 +311,7 @@
     }
   },
   "deckel": {
-    "1.OG": true,
+    "1.OG": false,
     "EG": false
   },
   "raeume": {
@@ -333,7 +327,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798120847854,
+      "lastRunAt": 1798121202623,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 22:00 [Standard]",
@@ -390,7 +384,7 @@
   "offlineLaeufe": 0,
   "schub": {
     "1.OG": false,
-    "EG": true
+    "EG": false
   },
   "zusatz": {
     "temp": 15,
