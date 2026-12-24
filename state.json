@@ -1,20 +1,21 @@
 {
-  "rate": 4.82,
-  "samples": 21,
+  "rate": 3.75,
+  "samples": 22,
   "phase": {
     "target": 21,
     "startTemp": 19.6,
     "startTime": 1798121258141,
-    "done": false,
-    "aussen": null
+    "done": true,
+    "aussen": null,
+    "doneAt": 1798124447418
   },
   "lastSet": {
     "target": 21,
     "reason": "Vorheizen (45 Min.) für 16:30 [Standard]",
-    "at": "2026-12-24T14:45:29.473Z",
-    "raum": 20.3
+    "at": "2026-12-24T15:00:47.418Z",
+    "raum": 20.7
   },
-  "lastRunAt": 1798123529473,
+  "lastRunAt": 1798124447418,
   "heizenFuer": "2026-12-24T15:30:00.000Z",
   "messungen": [
     {
@@ -163,6 +164,13 @@
       "aussen": 3.2,
       "von": 15.2,
       "bis": 21.8
+    },
+    {
+      "datum": "2026-12-24",
+      "rate": 1.24,
+      "aussen": 8.2,
+      "von": 19.6,
+      "bis": 20.7
     }
   ],
   "kontrolliert": "2026-12-23T18:30:00.000Z",
@@ -317,7 +325,7 @@
     }
   },
   "deckel": {
-    "1.OG": false,
+    "1.OG": true,
     "EG": false
   },
   "raeume": {
@@ -331,14 +339,14 @@
         "aussen": 4.3
       },
       "deckel": {
-        "2.OG": false
+        "2.OG": true
       },
-      "lastRunAt": 1798123529473,
+      "lastRunAt": 1798124447418,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 22:00 [Standard]",
-        "at": "2026-12-24T14:30:38.580Z",
-        "raum": 20.8
+        "at": "2026-12-24T15:00:47.418Z",
+        "raum": 22.2
       },
       "kontrolliert": "2026-12-24T13:00:00.000Z",
       "extraPuffer": 10,
@@ -390,6 +398,6 @@
   "offlineLaeufe": 0,
   "schub": {
     "1.OG": false,
-    "EG": true
+    "EG": false
   }
 }
