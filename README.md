@@ -21,7 +21,7 @@ Steuert das Danfoss-Ally-Thermostat **«Kapelle»** (Saal, Brunnmattstrasse 50) 
 | Saal («Kapelle») | alle ausser «Gemeinschaft …» |
 | Gemeinschaftsraum | alle mit «Gemeinschaft» im Namen |
 
-Jeder Raum hat eigene Termine und einen eigenen Lernstand. Der Gemeinschaftsraum heizt bei Belegung auf 21 °C, sonst 18 °C; sonntags durchgehend 10:30–17:00 (Immanuel Gemeinde und Koreaner); eine Temperatur im Termin («18 Grad») geht auch dort. Die Stichwort- und Wochentagsregeln und `HEIZUNG_REGELN` gelten nur für die Kapelle.
+Jeder Raum hat eigene Termine und einen eigenen Lernstand. Der Gemeinschaftsraum heizt bei Belegung auf 21 °C, ohne Belegung täglich 7–19 Uhr auf 19 °C und nachts auf 15 °C (`tagTemp`/`absenkung`); sonntags durchgehend 10:30–17:00 (Immanuel Gemeinde und Koreaner); eine Temperatur im Termin («18 Grad») geht auch dort. Die Stichwort- und Wochentagsregeln und `HEIZUNG_REGELN` gelten nur für die Kapelle.
 
 ## Lernen
 

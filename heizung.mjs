@@ -61,7 +61,8 @@ const RAEUME = [
   { name: 'Kapelle', key: null, geraet: n => !istGemeinschaft(n), cfg: CFG },   // Lernstand direkt in state.json
   { name: 'Gemeinschaftsraum', key: 'gemeinschaftsraum', geraet: istGemeinschaft, // Lernstand in state.json → raeume.gemeinschaftsraum
     cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], tempNachTag: [],
-      absenkung: 18.0,                  // Grundtemperatur ohne Belegung
+      absenkung: 15.0,                  // Nacht: Grundtemperatur ohne Belegung
+      tagTemp: { von: '07:00', bis: '19:00', temp: 19.0 },   // Tag: Grundtemperatur ohne Belegung (täglich)
       warmAb: [
         { datum: '2026-12-24', titel: 'Stalder', warmAb: '14:00' },                 // Weihnachtsfest Stalder: Termin ab 6:00, warm ab 14:00
         { wochentag: 0, beginn: '09:00', titel: 'Immanuel', warmAb: '10:30' },
@@ -73,6 +74,15 @@ const RAEUME = [
       durchheizen: [{ wochentag: 0, maxLueckeMin: 120 }],   // Sonntag: Pause zwischen zwei Anlässen warm lassen
     } },
 ];
+
+// Grundtemperatur ohne Belegung: tagsüber (cfg.tagTemp) anders als nachts (cfg.absenkung)
+function grundTemp(cfg, now) {
+  const t = cfg.tagTemp;
+  if (!t) return cfg.absenkung;
+  const min = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  const jetzt = now.getHours() * 60 + now.getMinutes();
+  return jetzt >= min(t.von) && jetzt < min(t.bis) ? t.temp : cfg.absenkung;
+}
 
 // ── Firebase (Belegungsplan) ─────────────────────────────────────
 const FB_API_KEY = 'AIzaSyAMn_FOZbcCyX4jptdwsuTkivDW_bw4T5o'; // öffentlicher Web-Key aus der Belegungs-App
@@ -412,7 +422,7 @@ async function main() {
   // 3) Räume einzeln steuern – ein Fehler in einem Raum hält den anderen nicht auf
   let fehler = 0;
   for (const raum of RAEUME) {
-    CFG = raum.cfg;
+    CFG = { ...raum.cfg, absenkung: grundTemp(raum.cfg, now) };   // Tag-/Nacht-Grundtemperatur
     console.log(`\n════ ${raum.name} ════`);
     try { fehler += await steuereRaum(raum, { now, events, thermos: thermosFuer(raum, thermos), dToken }); }
     catch (e) { fehler++; console.log(`❌ ${raum.name}: ${e.message}`); }
