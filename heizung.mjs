@@ -610,15 +610,15 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   state.deckel = deckel;
   // Energie sparen: Beim Vorheizen startet zuerst nur das EG (braucht ca. 2 Std.), das 1.OG erst 60 Min. vor dem Termin.
   const ogVorlaufMin = Number(CFG.ogVorlaufMin ?? 60);
-  const laeuft = slots.some(x => now >= x.start && now < x.end);
   // Thermostate drosseln schon ab ca. 2 °C unter dem Sollwert → die letzten Grade dauern sehr lange.
   // Darum beim Aufheizen Ventile mit höherem Sollwert (Schub) offen halten, bis das Ziel fast erreicht ist.
   const schubSoll = Number(CFG.schubSoll ?? 24);
-  // Ein: mehr als 1,2 °C unter Ziel. Aus: Ziel erreicht (−0,3 °C). Dazwischen bleibt es, wie es ist (schont Batterien).
+  // Ein: mehr als 1,2 °C unter Ziel. Aus: 0,6 °C unter Ziel (ab Terminbeginn schon 1 °C darunter – Personen heizen mit; So 27.12.2026: sonst 22,2 °C). Dazwischen bleibt es, wie es ist (schont Batterien).
+  const laeuft = slots.some(x => now >= x.start && now < x.end);
   const schubAlt = state.schub || {}, schub = {};
   for (const stock of Object.keys(deckel)) {
     const t = median(sts.filter(x => stockVon(x.d.name) === stock).map(x => tenth(x.st.temp_current)));
-    schub[stock] = target > CFG.absenkung && t != null && (schubAlt[stock] ? t < target - 0.3 : t < target - 1.2);
+    schub[stock] = target > CFG.absenkung && t != null && (schubAlt[stock] ? t < target - (laeuft ? 1.0 : 0.6) : t < target - 1.2);
   }
   state.schub = schub;
   const ogAbschlag = Number(CFG.ogAbschlag ?? 1.5);   // 1.OG der Kapelle wird immer 1,5–3 °C wärmer als eingestellt
