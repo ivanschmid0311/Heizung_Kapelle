@@ -12,10 +12,10 @@
   "lastSet": {
     "target": 21,
     "reason": "Belegung bis 14:00 [Standard]",
-    "at": "2026-12-27T09:45:29.088Z",
+    "at": "2026-12-27T10:15:27.621Z",
     "raum": 22.2
   },
-  "lastRunAt": 1798365641242,
+  "lastRunAt": 1798366527621,
   "heizenFuer": "2026-12-27T09:30:00.000Z",
   "messungen": [
     {
@@ -325,7 +325,7 @@
     }
   },
   "deckel": {
-    "1.OG": true,
+    "1.OG": false,
     "EG": true
   },
   "raeume": {
@@ -342,12 +342,12 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798365641242,
+      "lastRunAt": 1798366527621,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 14:30 [Standard]",
-        "at": "2026-12-27T10:00:41.242Z",
-        "raum": 19.5
+        "at": "2026-12-27T10:15:27.621Z",
+        "raum": 20.4
       },
       "kontrolliert": "2026-12-27T09:30:00.000Z",
       "extraPuffer": 10,
@@ -405,7 +405,7 @@
       ],
       "offlineLaeufe": 0,
       "schub": {
-        "2.OG": true
+        "2.OG": false
       }
     }
   },
