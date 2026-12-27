@@ -8,7 +8,7 @@
     "at": "2026-12-27T20:15:26.182Z",
     "raum": 20.1
   },
-  "lastRunAt": 1798409728200,
+  "lastRunAt": 1798410639944,
   "heizenFuer": null,
   "messungen": [
     {
@@ -335,13 +335,14 @@
         "target": 17,
         "startTemp": 16.9,
         "startTime": 1798409728200,
-        "done": false,
-        "aussen": 4.7
+        "done": true,
+        "aussen": 4.7,
+        "doneAt": 1798410639944
       },
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798409728200,
+      "lastRunAt": 1798410639944,
       "lastSet": {
         "target": 17,
         "reason": "Vorheizen (45 Min.) für 00:00 [Nachtabsenkung]",
