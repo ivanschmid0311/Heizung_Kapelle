@@ -8,7 +8,7 @@
     "at": "2026-12-27T20:15:26.182Z",
     "raum": 20.1
   },
-  "lastRunAt": 1798494326253,
+  "lastRunAt": 1798495248966,
   "heizenFuer": null,
   "messungen": [
     {
@@ -330,24 +330,23 @@
   },
   "raeume": {
     "gemeinschaftsraum": {
-      "heizenFuer": "2026-12-28T06:00:00.000Z",
+      "heizenFuer": "2026-12-28T22:00:00.000Z",
       "phase": {
-        "target": 21,
-        "startTemp": 15.9,
-        "startTime": 1798433128374,
-        "done": true,
-        "aussen": 5.3,
-        "doneAt": 1798444797291
+        "target": 17,
+        "startTemp": 20,
+        "startTime": 1798495248966,
+        "done": false,
+        "aussen": 6.5
       },
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798494326253,
+      "lastRunAt": 1798495248966,
       "lastSet": {
-        "target": 21,
-        "reason": "Belegung bis 23:00 [Standard]",
-        "at": "2026-12-28T13:15:27.787Z",
-        "raum": 20.7
+        "target": 17,
+        "reason": "Belegung bis 00:00 [Nachtabsenkung]",
+        "at": "2026-12-28T22:00:48.966Z",
+        "raum": 20
       },
       "kontrolliert": "2026-12-28T06:00:00.000Z",
       "extraPuffer": 20,
