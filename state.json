@@ -11,10 +11,10 @@
   "lastSet": {
     "target": 21,
     "reason": "Belegung bis 00:00 [Standard]",
-    "at": "2026-12-29T15:45:30.829Z",
-    "raum": 20.3
+    "at": "2026-12-29T20:45:33.698Z",
+    "raum": 19.7
   },
-  "lastRunAt": 1798576238022,
+  "lastRunAt": 1798577133698,
   "heizenFuer": "2026-12-29T13:00:00.000Z",
   "messungen": [
     {
@@ -350,7 +350,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798576238022,
+      "lastRunAt": 1798577133698,
       "lastSet": {
         "target": 21,
         "reason": "Vorheizen (45 Min.) für 07:00 [Standard]",
@@ -452,6 +452,6 @@
   "offlineLaeufe": 0,
   "schub": {
     "1.OG": false,
-    "EG": false
+    "EG": true
   }
 }
