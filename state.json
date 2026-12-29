@@ -14,7 +14,7 @@
     "at": "2026-12-29T12:45:27.982Z",
     "raum": 16.8
   },
-  "lastRunAt": 1798548327982,
+  "lastRunAt": 1798549244551,
   "heizenFuer": "2026-12-29T13:00:00.000Z",
   "messungen": [
     {
@@ -179,15 +179,9 @@
       "bis": 21.1
     }
   ],
-  "kontrolliert": "2026-12-27T18:00:00.000Z",
-  "extraPuffer": 10,
+  "kontrolliert": "2026-12-29T13:00:00.000Z",
+  "extraPuffer": 20,
   "kontrollen": [
-    {
-      "termin": "10:30",
-      "datum": "2026-12-06",
-      "soll": 21,
-      "ist": 20.8
-    },
     {
       "termin": "14:30",
       "datum": "2026-12-06",
@@ -301,13 +295,21 @@
       "datum": "2026-12-27",
       "soll": 21,
       "ist": 16.9
+    },
+    {
+      "termin": "14:00",
+      "datum": "2026-12-29",
+      "soll": 21,
+      "ist": 18
     }
   ],
   "lastListe": "2026-12-28",
   "nachzuegler": {
     "1.OG Hinten": {
-      "mal": 0,
-      "werte": []
+      "mal": 1,
+      "werte": [
+        "2026-12-29 14:00: 18.9 °C (gleiches Stockwerk 21.8 °C)"
+      ]
     },
     "EG Links Vorne": {
       "mal": 0,
@@ -348,7 +350,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798548327982,
+      "lastRunAt": 1798549244551,
       "lastSet": {
         "target": 21,
         "reason": "Vorheizen (45 Min.) für 07:00 [Standard]",
