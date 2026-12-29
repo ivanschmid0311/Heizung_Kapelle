@@ -14,7 +14,7 @@
     "at": "2026-12-29T20:45:33.698Z",
     "raum": 19.7
   },
-  "lastRunAt": 1798584670182,
+  "lastRunAt": 1798585248117,
   "heizenFuer": "2026-12-29T23:00:00.000Z",
   "messungen": [
     {
@@ -179,15 +179,9 @@
       "bis": 21.1
     }
   ],
-  "kontrolliert": "2026-12-29T13:00:00.000Z",
-  "extraPuffer": 20,
+  "kontrolliert": "2026-12-29T23:00:00.000Z",
+  "extraPuffer": 30,
   "kontrollen": [
-    {
-      "termin": "14:30",
-      "datum": "2026-12-06",
-      "soll": 21,
-      "ist": 20.3
-    },
     {
       "termin": "14:00",
       "datum": "2026-12-07",
@@ -301,15 +295,19 @@
       "datum": "2026-12-29",
       "soll": 21,
       "ist": 18
+    },
+    {
+      "termin": "00:00",
+      "datum": "2026-12-30",
+      "soll": 21,
+      "ist": 16.1
     }
   ],
   "lastListe": "2026-12-28",
   "nachzuegler": {
     "1.OG Hinten": {
-      "mal": 1,
-      "werte": [
-        "2026-12-29 14:00: 18.9 °C (gleiches Stockwerk 21.8 °C)"
-      ]
+      "mal": 0,
+      "werte": []
     },
     "EG Links Vorne": {
       "mal": 0,
@@ -350,7 +348,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798584670182,
+      "lastRunAt": 1798585248117,
       "lastSet": {
         "target": 17,
         "reason": "Belegung bis 00:00 [Nachtabsenkung]",
