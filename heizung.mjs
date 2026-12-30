@@ -546,7 +546,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   const want = Math.round(target * 10);
 
   console.log('\n── Thermostate ──');
-  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
+  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Wirklich ${typeof st.OccupiedSetpoint === 'number' ? st.OccupiedSetpoint / 100 : '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
   console.log(`  → Raumtemperatur massgebend${egWerte.length ? ' (EG)' : ''}: ${current ?? '?'} °C | alle ${sts.length}: ${alleMedian ?? '?'} °C`);
 
   if (MODE === 'test') {
@@ -624,7 +624,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   const ogAbschlag = Number(CFG.ogAbschlag ?? 1.5);   // 1.OG der Kapelle wird immer 1,5–3 °C wärmer als eingestellt
   const ogWartet = egWerte.length > 0 && target > CFG.absenkung && !!chosen && !laeuft && chosen.start - now > ogVorlaufMin * 60000;
   if (ogWartet) console.log(`⏳ Obergeschoss wartet noch (startet ${ogVorlaufMin} Min. vor ${fmtT(chosen.start)}), nur das EG heizt vor`);
-  for (const { d, st } of sts) {
+  const plan = sts.map(({ d, st }) => {
     const want = ogWartet && !istEG(d.name) ? Math.round(CFG.absenkung * 10)
       : deckel[stockVon(d.name)] ? Math.round(deckelSoll * 10)
       : target <= CFG.absenkung ? Math.round(target * 10)
@@ -632,9 +632,23 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       : schub[stockVon(d.name)] && tenth(st.temp_current) < maxTemp ? Math.round(schubSoll * 10)
       : Math.round(Math.min(maxTemp, target + (istEG(d.name) ? egZuschlag : 0)) * 10);
     const isManual = st.mode === 'manual';
-    const cur = isManual ? st.manual_mode_fast : st.temp_set;
-    if (isManual && cur === want) continue;
-    const commands = isManual
+    // OccupiedSetpoint = was das Thermostat WIRKLICH einhält (1/100 °C). Das eigene Ally-Zeitprogramm kann ihn verstellen,
+    // ohne dass manual_mode_fast sich ändert (30.12.2026: gemeldet 24 °C, in Wirklichkeit 15 °C → Kapelle kalt).
+    const echt = typeof st.OccupiedSetpoint === 'number' ? Math.round(st.OccupiedSetpoint / 10) : null;
+    const verstellt = isManual && st.manual_mode_fast === want && echt != null && echt !== want;
+    return { d, want, isManual, verstellt, echt, ok: isManual && st.manual_mode_fast === want && !verstellt };
+  });
+  // Verstellte Thermostate: zuerst kurz einen anderen Wert senden, damit sie den richtigen danach sicher übernehmen
+  const verstellte = plan.filter(x => x.verstellt);
+  for (const { d, want, echt } of verstellte) {
+    console.log(`  🔧 ${d.name}: hält in Wirklichkeit ${echt / 10} °C statt ${want / 10} °C → Befehl wird neu gesendet`);
+    try { await ally(dToken, `/devices/${d.id}/commands`, { method: 'POST', body: JSON.stringify({ commands: [{ code: 'manual_mode_fast', value: want - 10 }] }) }); }
+    catch (e) { console.log(`  ⚠️ ${d.name}: ${e.message}`); }
+  }
+  if (verstellte.length) await sleep(Number(process.env.KORREKTUR_PAUSE_MS || 30000));
+  for (const { d, want, isManual, verstellt, ok } of plan) {
+    if (ok) continue;
+    const commands = isManual && !verstellt
       ? [{ code: 'manual_mode_fast', value: want }]
       : [{ code: 'mode', value: 'manual' }, { code: 'manual_mode_fast', value: want }];
     try {
