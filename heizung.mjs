@@ -486,6 +486,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   // Zusatz von Hand (state.json → "zusatz"), gilt nur während Belegung/Vorheizen:
   //   { "grad": 1.5, "bis": "…" }  → Standardwert + 1,5 °C
   //   { "temp": 22, "von": "…", "bis": "…" } → fix 22 °C
+  //   zusätzlich "max": 20 → Heizkörper ganz zu, sobald ein Stockwerk 20 °C erreicht
   // Auch als Liste möglich: [{ "temp": 18, "bis": "…" }, { "temp": 15, "von": "…", "bis": "…" }] – es gilt der erste aktive Eintrag.
   let zl = Array.isArray(state.zusatz) ? state.zusatz : (state.zusatz ? [state.zusatz] : []);
   const vorher = zl.length;
@@ -597,7 +598,8 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   let changed = 0, errors = 0;
   const egZuschlag = Number(CFG.egZuschlag ?? 0.5);   // EG während Belegung etwas wärmer stellen
   // Obergrenze: Wird es zu warm (viele Leute, Restwärme), Heizkörper ganz zudrehen, bis es wieder abkühlt.
-  const maxTemp = Number(CFG.maxTemp ?? 21.5), deckelAus = Number(CFG.deckelAus ?? 21.2), deckelSoll = Number(CFG.deckelSoll ?? 17);
+  const zMax = z?.max != null && target > CFG.absenkung ? Number(z.max) : null;   // Obergrenze von Hand (state.json → zusatz.max)
+  const maxTemp = zMax ?? Number(CFG.maxTemp ?? 21.5), deckelAus = zMax != null ? zMax - 0.3 : Number(CFG.deckelAus ?? 21.2), deckelSoll = Number(CFG.deckelSoll ?? 17);
   // Pro Stockwerk einzeln: Das 1.OG ist viel schneller warm und darf das kühlere EG nicht mit abschalten (Mi 23.12.2026: EG nur 19,9 °C).
   const stockVon = n => (String(n).match(/^\s*(EG|\d+\.?\s*OG|UG)/i)?.[1] || 'Raum').toUpperCase().replace(/\s/g, '');
   const alt = state.deckel && typeof state.deckel === 'object' ? state.deckel : {};
