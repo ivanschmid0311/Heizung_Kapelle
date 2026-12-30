@@ -11,11 +11,11 @@
   },
   "lastSet": {
     "target": 19.5,
-    "reason": "Belegung bis 23:59 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
-    "at": "2026-12-30T19:00:49.042Z",
-    "raum": 19
+    "reason": "Vorheizen (99 Min.) für 00:01 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
+    "at": "2026-12-30T22:15:29.738Z",
+    "raum": 17.9
   },
-  "lastRunAt": 1798668045321,
+  "lastRunAt": 1798668929738,
   "heizenFuer": "2026-12-30T23:01:00.000Z",
   "messungen": [
     {
@@ -344,18 +344,19 @@
   },
   "raeume": {
     "gemeinschaftsraum": {
-      "heizenFuer": "2026-12-30T22:00:00.000Z",
+      "heizenFuer": "2026-12-30T23:00:00.000Z",
       "phase": {
         "target": 17,
         "startTemp": 20.4,
         "startTime": 1798668045321,
-        "done": false,
-        "aussen": 7.1
+        "done": true,
+        "aussen": 7.1,
+        "doneAt": 1798668929738
       },
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798668045321,
+      "lastRunAt": 1798668929738,
       "lastSet": {
         "target": 17,
         "reason": "Belegung bis 00:00 [Nachtabsenkung]",
@@ -470,7 +471,7 @@
   "offlineLaeufe": 0,
   "schub": {
     "1.OG": false,
-    "EG": false
+    "EG": true
   },
   "zusatz": {
     "temp": 19.5,
