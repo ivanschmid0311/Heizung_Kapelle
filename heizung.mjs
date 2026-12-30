@@ -125,7 +125,7 @@ async function loadEvents(token) {
     if (!r.ok) throw new Error('Firestore-Lesefehler: ' + (j.error?.message || r.status));
     for (const d of j.documents || []) {
       const ev = Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, fsValue(v)]));
-      ev.id = d.name.split('/').pop();
+      ev.id = d.name.split('/').pop(); ev._geaendert = d.updateTime;
       out.push(ev);
     }
     pageToken = j.nextPageToken || '';
@@ -412,6 +412,11 @@ async function alarm(title, body) {
   if (Array.isArray(open) && open.some(i => i.title === title)) return;
   await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['alarm'], body: body + '\n\nDanach dieses Issue schliessen.' }) });
 }
+// Direkte Mail: GitHub-Issues des Bots kommen bei Ivan nicht als Mail an (30.12.2026)
+async function alarmMail(title, body) {
+  console.log(`🚨 ${title} – ${body}`);
+  await sendMail({ subject: title, text: body, html: `<p>${body}</p>` });
+}
 
 async function main() {
   const now = new Date();
@@ -439,7 +444,7 @@ async function main() {
   console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge`);
   if (MODE === 'test') for (const e of events.filter(e => /Saal/.test(e.room || '') && ((e.recurrence || 'none') !== 'none' || (e.endDate || e.date) >= isoDate(new Date(now - 2 * 864e5))))) {
     const { note, contact, email, phone, ...rest } = e;   // keine Kontaktdaten ins Protokoll
-    console.log('  📄 ' + JSON.stringify(Object.fromEntries(Object.entries(rest).filter(([k]) => /^(id|title|room|date|endDate|start|end|recurrence|exceptions|updated.*|until|deleted|status|cancel.*)$/i.test(k)))) + ' Felder: ' + Object.keys(e).join(','));
+    console.log('  📄 ' + JSON.stringify(Object.fromEntries(Object.entries(rest).filter(([k]) => /^(id|title|room|date|endDate|start|end|recurrence|exceptions|updated.*|until|deleted|status|cancel.*|_geaendert)$/i.test(k)))) + ' Felder: ' + Object.keys(e).join(','));
   }
   if (MODE === 'test') console.log('  Räume im Plan: ' + [...new Set(events.flatMap(e => String(e.room || '').split(',').map(s => s.trim())).filter(Boolean))].join(' | '));
 
@@ -570,6 +575,18 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       await alarm(`🥶 ${raum.name} wird nicht warm`, `Seit ${Math.round((now - ph.startTime) / 60000)} Minuten wird geheizt, aber es wurde nur ${(current - ph.startTemp).toFixed(1)} °C wärmer (jetzt ${current} °C, Ziel ${target} °C). Bitte Heizkessel, Pumpe und Fenster prüfen.`);
     }
   } catch (e) { console.log('⚠️ Alarm: ' + e.message); }
+  // Zu kalt während eines Termins: seit 60 Min. mehr als 2 °C unter dem Ziel → eine Mail pro Termin und Tag
+  try {
+    const jetztTermin = slots.find(x => !x.nacht && now >= x.start && now < x.end);
+    if (jetztTermin && target > CFG.absenkung && current != null && current < target - 2) {
+      state.kaltSeit ||= now.getTime();
+      const key = `${jetztTermin.id}|${isoDate(now)}`;
+      if (now - state.kaltSeit >= 60 * 60000 && state.kaltGemeldet !== key) {
+        await alarmMail(`🥶 ${raum.name} zu kalt: ${current} °C statt ${target} °C`, `«${jetztTermin.titel}» läuft, aber seit ${Math.round((now - state.kaltSeit) / 60000)} Minuten ist es mehr als 2 °C zu kalt (jetzt ${current} °C, Ziel ${target} °C). Bitte Heizkessel (Nachtabsenkung?), Pumpe und Fenster prüfen.`);
+        state.kaltGemeldet = key;
+      }
+    } else delete state.kaltSeit;
+  } catch (e) { console.log('⚠️ Alarm-Mail: ' + e.message); }
 
   // ── RUN: lernen ──
   if (current != null) {
