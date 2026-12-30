@@ -43,7 +43,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           LISTE_EMPFAENGER: ${{ vars.LISTE_EMPFAENGER || 'ivan.schmid@me.com' }}
-        run: node heizung.mjs
+        run: node diagnose.mjs
       - name: Gelerntes speichern
         if: ${{ !cancelled() && (github.event.inputs.mode || 'run') == 'run' }}
         run: |
