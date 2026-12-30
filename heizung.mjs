@@ -10,6 +10,7 @@
 // Optionale Variable HEIZUNG_REGELN (JSON), siehe README.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { planAenderungen } from './plan.mjs';
 import { buildWeekList, sendMail, mondayOf, dayTimes } from './liste.mjs';
 
 process.env.TZ = 'Europe/Zurich';
@@ -442,6 +443,7 @@ async function main() {
     if (MODE === 'liste') return;
   }
   console.log(`✅ Belegungsplan gelesen: ${events.length} Einträge`);
+  if (MODE === 'run') { try { planAenderungen(events); } catch (e) { console.log('⚠️ Planvergleich: ' + e.message); } }
   if (MODE === 'test') for (const e of events.filter(e => /Saal/.test(e.room || '') && ((e.recurrence || 'none') !== 'none' || (e.endDate || e.date) >= isoDate(new Date(now - 2 * 864e5))))) {
     const { note, contact, email, phone, ...rest } = e;   // keine Kontaktdaten ins Protokoll
     console.log('  📄 ' + JSON.stringify(Object.fromEntries(Object.entries(rest).filter(([k]) => /^(id|title|room|date|endDate|start|end|recurrence|exceptions|updated.*|until|deleted|status|cancel.*|_geaendert)$/i.test(k)))) + ' Felder: ' + Object.keys(e).join(','));
