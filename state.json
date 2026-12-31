@@ -15,8 +15,8 @@
     "at": "2026-12-31T20:45:27.365Z",
     "raum": 18.2
   },
-  "lastRunAt": 1798751725799,
-  "heizenFuer": "2026-12-30T23:01:00.000Z",
+  "lastRunAt": 1798752629429,
+  "heizenFuer": "2026-12-31T23:01:00.000Z",
   "messungen": [
     {
       "datum": "2026-12-02",
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798751725799,
+      "lastRunAt": 1798752629429,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 00:00 [Standard]",
@@ -491,5 +491,6 @@
     "max": 20,
     "bis": "2027-01-03T00:00:00+01:00"
   },
-  "kaltGemeldet": "c_1798484906644|2026-12-31"
+  "kaltGemeldet": "c_1798484906644|2026-12-31",
+  "kaltSeit": 1798752629429
 }
