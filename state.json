@@ -12,10 +12,10 @@
   "lastSet": {
     "target": 19.5,
     "reason": "Belegung bis 23:59 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
-    "at": "2026-12-31T06:01:02.474Z",
-    "raum": 18.6
+    "at": "2026-12-31T06:15:28.536Z",
+    "raum": 18.4
   },
-  "lastRunAt": 1798697209399,
+  "lastRunAt": 1798697728536,
   "heizenFuer": "2026-12-30T23:01:00.000Z",
   "messungen": [
     {
@@ -339,7 +339,7 @@
     }
   },
   "deckel": {
-    "1.OG": false,
+    "1.OG": true,
     "EG": false
   },
   "raeume": {
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798697209399,
+      "lastRunAt": 1798697728536,
       "lastSet": {
         "target": 21,
         "reason": "Belegung bis 00:00 [Standard]",
