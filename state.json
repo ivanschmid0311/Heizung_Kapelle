@@ -12,10 +12,10 @@
   "lastSet": {
     "target": 19.5,
     "reason": "Belegung bis 23:59 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
-    "at": "2026-12-31T04:45:29.660Z",
-    "raum": 19.5
+    "at": "2026-12-31T06:01:02.474Z",
+    "raum": 18.6
   },
-  "lastRunAt": 1798695928598,
+  "lastRunAt": 1798696862474,
   "heizenFuer": "2026-12-30T23:01:00.000Z",
   "messungen": [
     {
@@ -339,7 +339,7 @@
     }
   },
   "deckel": {
-    "1.OG": true,
+    "1.OG": false,
     "EG": false
   },
   "raeume": {
@@ -354,17 +354,17 @@
         "doneAt": 1798695036621
       },
       "deckel": {
-        "2.OG": true
+        "2.OG": false
       },
-      "lastRunAt": 1798695928598,
+      "lastRunAt": 1798696862474,
       "lastSet": {
         "target": 21,
-        "reason": "Vorheizen (45 Min.) für 07:00 [Standard]",
-        "at": "2026-12-31T05:30:36.621Z",
-        "raum": 21.7
+        "reason": "Belegung bis 00:00 [Standard]",
+        "at": "2026-12-31T06:01:02.474Z",
+        "raum": 20.8
       },
-      "kontrolliert": "2026-12-30T06:00:00.000Z",
-      "extraPuffer": 5,
+      "kontrolliert": "2026-12-31T06:00:00.000Z",
+      "extraPuffer": 0,
       "kontrollen": [
         {
           "termin": "07:00",
@@ -407,6 +407,12 @@
           "datum": "2026-12-30",
           "soll": 21,
           "ist": 20.3
+        },
+        {
+          "termin": "07:00",
+          "datum": "2026-12-31",
+          "soll": 21,
+          "ist": 20.8
         }
       ],
       "nachzuegler": {
