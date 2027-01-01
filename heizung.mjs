@@ -62,6 +62,7 @@ const RAEUME = [
   { name: 'Kapelle', key: null, geraet: n => !istGemeinschaft(n), cfg: CFG },   // Lernstand direkt in state.json
   { name: 'Gemeinschaftsraum', key: 'gemeinschaftsraum', geraet: istGemeinschaft, // Lernstand in state.json → raeume.gemeinschaftsraum
     cfg: { ...DEFAULTS, raum: 'Gemeinschaftsraum', regeln: [], tempNachTag: [],
+      schubSoll: 21.0,                  // kein Schub auf 24 °C: Heizkörper nie über das Ziel stellen (1.1.2027: «klein» wurde 25 °C warm)
       vorheizenStartMin: 80,            // heizt schneller als die Kapelle (24.12.2026: 16,1 → 20,8 °C in 45 Min.)
       absenkung: 15.0,                  // Nacht: Grundtemperatur ohne Belegung
       tagTemp: { von: '07:00', bis: '19:00', temp: 19.0 },   // Tag: Grundtemperatur ohne Belegung (täglich)
@@ -650,7 +651,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       : deckel[stockVon(d.name)] ? Math.round(deckelSoll * 10)
       : target <= CFG.absenkung ? Math.round(target * 10)
       : egWerte.length && !istEG(d.name) ? Math.round((target - ogAbschlag) * 10)
-      : schub[stockVon(d.name)] && tenth(st.temp_current) < maxTemp ? Math.round(schubSoll * 10)
+      : schub[stockVon(d.name)] && tenth(st.temp_current) < maxTemp ? Math.round(Math.max(schubSoll, Math.min(maxTemp, target)) * 10)
       : Math.round(Math.min(maxTemp, target + (istEG(d.name) ? egZuschlag : 0)) * 10);
     const isManual = st.mode === 'manual';
     // OccupiedSetpoint = was das Thermostat WIRKLICH einhält (1/100 °C). Das eigene Ally-Zeitprogramm kann ihn verstellen,
