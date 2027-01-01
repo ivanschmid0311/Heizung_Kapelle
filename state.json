@@ -15,7 +15,7 @@
     "at": "2027-01-01T10:45:25.302Z",
     "raum": 18.4
   },
-  "lastRunAt": 1798839923079,
+  "lastRunAt": 1798840838452,
   "heizenFuer": "2027-01-01T23:01:00.000Z",
   "messungen": [
     {
@@ -344,19 +344,18 @@
   },
   "raeume": {
     "gemeinschaftsraum": {
-      "heizenFuer": "2027-01-01T06:00:00.000Z",
+      "heizenFuer": "2027-01-01T22:00:00.000Z",
       "phase": {
-        "target": 21,
-        "startTemp": 17.2,
-        "startTime": 1798778723224,
-        "done": true,
-        "aussen": 2.3,
-        "doneAt": 1798780533490
+        "target": 17,
+        "startTemp": 20.6,
+        "startTime": 1798840838452,
+        "done": false,
+        "aussen": 5.4
       },
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798839923079,
+      "lastRunAt": 1798840838452,
       "lastSet": {
         "target": 21,
         "reason": "Vorheizen (45 Min.) für 07:00 [Standard]",
@@ -488,13 +487,13 @@
           "bis": 21.5
         }
       ],
-      "offlineLaeufe": 45,
+      "offlineLaeufe": 46,
       "schub": {
         "2.OG": false
       }
     }
   },
-  "offlineLaeufe": 45,
+  "offlineLaeufe": 46,
   "schub": {
     "1.OG": false,
     "EG": false
