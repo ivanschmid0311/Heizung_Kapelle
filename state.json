@@ -15,7 +15,7 @@
     "at": "2027-01-01T03:00:44.022Z",
     "raum": 20.2
   },
-  "lastRunAt": 1798772444022,
+  "lastRunAt": 1798773324742,
   "heizenFuer": "2026-12-31T23:01:00.000Z",
   "messungen": [
     {
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798772444022,
+      "lastRunAt": 1798773324742,
       "lastSet": {
         "target": 17,
         "reason": "Belegung bis 07:00 [Nachtabsenkung]",
