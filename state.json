@@ -15,7 +15,7 @@
     "at": "2027-01-02T07:15:23.780Z",
     "raum": 19
   },
-  "lastRunAt": 1798875925951,
+  "lastRunAt": 1798876866438,
   "heizenFuer": "2027-01-01T23:01:00.000Z",
   "messungen": [
     {
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798875925951,
+      "lastRunAt": 1798876866438,
       "lastSet": {
         "target": 21,
         "reason": "Vorheizen (64 Min.) für 07:00 [Standard]",
