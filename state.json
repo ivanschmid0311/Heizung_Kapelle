@@ -12,10 +12,10 @@
   "lastSet": {
     "target": 19.5,
     "reason": "Belegung bis 23:59 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
-    "at": "2027-01-02T07:01:06.619Z",
-    "raum": 19.2
+    "at": "2027-01-02T07:15:23.780Z",
+    "raum": 19
   },
-  "lastRunAt": 1798873266619,
+  "lastRunAt": 1798874123780,
   "heizenFuer": "2027-01-01T23:01:00.000Z",
   "messungen": [
     {
@@ -339,7 +339,7 @@
     }
   },
   "deckel": {
-    "1.OG": false,
+    "1.OG": true,
     "EG": false
   },
   "raeume": {
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798873266619,
+      "lastRunAt": 1798874123780,
       "lastSet": {
         "target": 21,
         "reason": "Vorheizen (64 Min.) für 07:00 [Standard]",
