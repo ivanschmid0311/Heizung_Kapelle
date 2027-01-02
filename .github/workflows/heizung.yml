@@ -24,6 +24,7 @@ jobs:
   heizung:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    continue-on-error: true   # keine GitHub-Fehlermails; Störungen stehen im Protokoll (❌ ⚠️ 📡 🚨)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +44,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           LISTE_EMPFAENGER: ${{ vars.LISTE_EMPFAENGER || 'ivan.schmid@me.com' }}
+        continue-on-error: true
         run: node heizung.mjs
       - name: Gelerntes speichern
         if: ${{ !cancelled() && (github.event.inputs.mode || 'run') == 'run' }}

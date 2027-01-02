@@ -414,10 +414,9 @@ async function alarm(title, body) {
   if (Array.isArray(open) && open.some(i => i.title === title)) return;
   await gh('/issues', { method: 'POST', body: JSON.stringify({ title, labels: ['alarm'], body: body + '\n\nDanach dieses Issue schliessen.' }) });
 }
-// Direkte Mail: GitHub-Issues des Bots kommen bei Ivan nicht als Mail an (30.12.2026)
+// Nur noch ins Protokoll, keine Mail (Ivan, 2.1.2027: keine Störungsmails). Die Wochenliste am Montag bleibt.
 async function alarmMail(title, body) {
   console.log(`🚨 ${title} – ${body}`);
-  await sendMail({ subject: title, text: body, html: `<p>${body}</p>` });
 }
 
 async function main() {
@@ -453,7 +452,8 @@ async function main() {
 
   // 2) Danfoss
   const dToken = await danfossToken();
-  const { devices, thermos } = await findThermostats(dToken);
+  let { devices, thermos } = await findThermostats(dToken);
+  for (let n = 0; !thermos.length && n < 3; n++) { console.log('↻ Danfoss liefert keine Thermostate, neuer Versuch'); await sleep(Number(process.env.LISTE_PAUSE_MS || 15000)); ({ devices, thermos } = await findThermostats(dToken)); }
   console.log(`✅ Danfoss verbunden: ${thermos.length} Thermostat(e)`);
   if (MODE === 'test') console.log('\n── Batterien ──');
   try { await batteryCheck(devices); } catch (e) { console.log('⚠️ Batterieprüfung: ' + e.message); }
@@ -555,7 +555,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
   const want = Math.round(target * 10);
 
   console.log('\n── Thermostate ──');
-  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Wirklich ${typeof st.OccupiedSetpoint === 'number' ? st.OccupiedSetpoint / 100 : '?'} °C | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
+  for (const { d, st } of sts) console.log(`  ${d.name.padEnd(20)} Raum ${tenth(st.temp_current) ?? '?'} °C | Soll ${tenth(st.temp_set) ?? '?'} °C | Manuell-Soll ${tenth(st.manual_mode_fast) ?? '?'} °C | Wirklich ${typeof st.OccupiedSetpoint === 'number' ? st.OccupiedSetpoint / 100 : '?'} °C | Ventil ${st.pi_heating_demand ?? '?'}% ${st.work_state ?? ''} | Modus ${st.mode} (${st.SetpointChangeSource ?? '?'}) | Batterie ${st.battery_percentage ?? '?'}% | ${d.online ? 'online' : 'OFFLINE'}`);
   console.log(`  → Raumtemperatur massgebend${egWerte.length ? ' (EG)' : ''}: ${current ?? '?'} °C | alle ${sts.length}: ${alleMedian ?? '?'} °C`);
 
   if (MODE === 'test') {
@@ -578,6 +578,14 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
       await alarm(`🥶 ${raum.name} wird nicht warm`, `Seit ${Math.round((now - ph.startTime) / 60000)} Minuten wird geheizt, aber es wurde nur ${(current - ph.startTemp).toFixed(1)} °C wärmer (jetzt ${current} °C, Ziel ${target} °C). Bitte Heizkessel, Pumpe und Fenster prüfen.`);
     }
   } catch (e) { console.log('⚠️ Alarm: ' + e.message); }
+  // Alle offline: gemeldete Werte sind veraltet und Befehle kommen nicht an → nichts senden, nichts lernen.
+  // (1.1.2027: 13 Std. offline; vorher galt jeder dieser Läufe als Fehler und löste eine GitHub-Mail aus.)
+  if (sts.every(x => !x.d.online)) {
+    console.log(`📡 ${raum.name}: alle ${sts.length} Thermostate offline, angezeigte Temperaturen sind veraltet. Es wird nichts gesendet; sobald sie online sind, geht es automatisch weiter.`);
+    delete state.kaltSeit; delete state.phase;
+    writeFileSync(STATE_FILE, JSON.stringify(root, null, 2) + '\n');
+    return 0;
+  }
   // Zu kalt während eines Termins: seit 60 Min. mehr als 2 °C unter dem Ziel → eine Mail pro Termin und Tag
   try {
     const jetztTermin = slots.find(x => !x.nacht && now >= x.start && now < x.end);
@@ -658,7 +666,7 @@ async function steuereRaum(raum, { now, events, thermos, dToken }) {
     // ohne dass manual_mode_fast sich ändert (30.12.2026: gemeldet 24 °C, in Wirklichkeit 15 °C → Kapelle kalt).
     const echt = typeof st.OccupiedSetpoint === 'number' ? Math.round(st.OccupiedSetpoint / 10) : null;
     const verstellt = isManual && st.manual_mode_fast === want && echt != null && echt !== want;
-    return { d, want, isManual, verstellt, echt, ok: isManual && st.manual_mode_fast === want && !verstellt };
+    return { d, want, isManual, verstellt: verstellt && d.online, echt, ok: !d.online || (isManual && st.manual_mode_fast === want && !verstellt) };
   });
   // Verstellte Thermostate: zuerst kurz einen anderen Wert senden, damit sie den richtigen danach sicher übernehmen
   const verstellte = plan.filter(x => x.verstellt);
