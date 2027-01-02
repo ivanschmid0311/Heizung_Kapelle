@@ -12,10 +12,10 @@
   "lastSet": {
     "target": 19.5,
     "reason": "Belegung bis 23:59 [Standard] · von Hand 19.5 °C bis 3.1., 00:00",
-    "at": "2027-01-02T00:30:49.808Z",
-    "raum": 18.4
+    "at": "2027-01-02T00:45:23.635Z",
+    "raum": 14.4
   },
-  "lastRunAt": 1798849849808,
+  "lastRunAt": 1798850723635,
   "heizenFuer": "2027-01-01T23:01:00.000Z",
   "messungen": [
     {
@@ -356,7 +356,7 @@
       "deckel": {
         "2.OG": false
       },
-      "lastRunAt": 1798849849808,
+      "lastRunAt": 1798850723635,
       "lastSet": {
         "target": 17,
         "reason": "Belegung bis 07:00 [Nachtabsenkung]",
@@ -497,12 +497,13 @@
   "offlineLaeufe": 0,
   "schub": {
     "1.OG": true,
-    "EG": false
+    "EG": true
   },
   "zusatz": {
     "temp": 19.5,
     "max": 20,
     "bis": "2027-01-03T00:00:00+01:00"
   },
-  "kaltGemeldet": "c_1798484906644|2027-01-01"
+  "kaltGemeldet": "c_1798484906644|2027-01-01",
+  "kaltSeit": 1798850723635
 }
