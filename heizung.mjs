@@ -178,7 +178,7 @@ function raumSlots(events, now) {
   const slots = [];
   for (let i = -1; i <= 8; i++) {
     const day = new Date(now); day.setHours(0, 0, 0, 0); day.setDate(day.getDate() + i);
-    for (const ev of events) {
+    for (const ev of [...events, ...ZUSATZTERMINE]) {
       const rooms = String(ev.room || '').split(',').map(s => s.trim());
       if (!rooms.includes(CFG.raum) || !ev.start || !ev.end || !ev.date) continue;
       if (!occursOn(ev, day)) continue;
@@ -192,7 +192,7 @@ function raumSlots(events, now) {
       if (wb) { const [bh, bm] = wb.warmBis.split(':').map(Number); end.setHours(bh, bm, 0, 0); }
       if (end <= start) end.setDate(end.getDate() + 1);
       const tf = tempFor(ev);
-      if (wb?.exakt) tf.frueher = 0;   // genau bis zur angegebenen Zeit
+      if (wb?.exakt || ev.exakt) tf.frueher = 0;   // genau bis zur angegebenen Zeit
       const tt = (CFG.tempNachTag || []).find(x => x.wochentag === day.getDay() && sh >= (x.abStunde ?? 0));
       if (tt && tf.label !== 'im Termin angegeben') { tf.temp = tt.temp; tf.label = `${tf.label} · ${['So','Mo','Di','Mi','Do','Fr','Sa'][tt.wochentag]}abend ${tt.temp} °C`; }
       tf.temp = Math.min(tf.temp, Number(CFG.maxTemp ?? 21.5));   // nie über die Obergrenze planen (sonst gilt der Termin immer als «zu kalt»)
@@ -403,6 +403,11 @@ async function meldeNachzuegler(liste) {
 }
 
 // Einzelne Termine, die ausfallen, aber noch im Belegungsplan stehen
+// Zusätzliche Belegungen nur für die Heizung (kurzfristig gemeldet, stehen so nicht im Belegungsplan)
+const ZUSATZTERMINE = [
+  { id: 'zusatz_glory_0301', title: 'Glory (Verlängerung)', room: 'Saal', date: '2027-01-03', start: '00:00', end: '08:00', exakt: true },   // Ivan, 2.1.2027
+  { id: 'zusatz_hollaender_0301', title: 'Holländer > Gloryfescht (Verlängerung)', room: 'Gemeinschaftsraum', date: '2027-01-03', start: '00:00', end: '08:00', exakt: true },
+];
 const AUSFALL = [{ datum: '2026-12-30', id: 't3' }];   // Immanuel Gemeinde Mi 30.12., 19:30 (Ivan, 24.12.)
 
 async function alarm(title, body) {
